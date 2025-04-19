@@ -1,0 +1,42 @@
+{
+  "cli": {
+    "version": ">= 16.3.1",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "android": {
+        "gradleCommand": ":app:assembleDebug",
+        "buildType": "apk"
+      },
+      "env": {
+        "LIGHTNINGCSS_SKIP_NATIVE_REBUILD": "1"
+      }
+    },
+    "preview": {
+      "android": {
+        "buildType": "apk",
+        "gradleCommand": ":app:assembleRelease"
+      },
+      "distribution": "internal",
+      "env": {
+        "LIGHTNINGCSS_SKIP_NATIVE_REBUILD": "1"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "android": {
+        "buildType": "apk",
+        "gradleCommand": ":app:assembleRelease"
+      },
+      "env": {
+        "LIGHTNINGCSS_SKIP_NATIVE_REBUILD": "1"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

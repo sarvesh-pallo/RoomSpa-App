@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, Modal, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Image, Modal, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { useRouter, Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../../context/authContext';
 
 interface Country {
   name: string;
@@ -11,28 +12,32 @@ interface Country {
 
 const SignUp = () => {
   const router = useRouter();
+  const { setUserData, selectedCountry, setSelectedCountry, userRole } = useAuth();
+  
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     phone: '',
     gender: '',
+    password: '',
+    confirmPassword: '',
   });
   const [errors, setErrors] = useState({
     name: '',
     email: '',
     phone: '',
     gender: '',
-  });
-  const [selectedCountry, setSelectedCountry] = useState<Country>({
-    name: 'Thailand',
-    flag: 'https://flagcdn.com/w320/th.png',
-    callingCode: '+66'
+    password: '',
+    confirmPassword: '',
   });
   const [countries, setCountries] = useState<Country[]>([]);
   const [loading, setLoading] = useState(false);
+  const [submitLoading, setSubmitLoading] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [showGenderModal, setShowGenderModal] = useState(false);
   const [showCountryModal, setShowCountryModal] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const genderOptions = ['Male', 'Female', 'Other', 'Prefer not to say'];
 
@@ -62,11 +67,6 @@ const SignUp = () => {
       }
     } catch (error) {
       console.error('Error fetching countries:', error);
-      setSelectedCountry({
-        name: 'Thailand',
-        flag: 'https://flagcdn.com/w320/th.png',
-        callingCode: '+66'
-      });
     } finally {
       setLoading(false);
     }
@@ -120,19 +120,81 @@ const SignUp = () => {
     } else {
       newErrors.gender = '';
     }
+    
+    if (!formData.password) {
+      newErrors.password = 'Password is required';
+      isValid = false;
+    } else if (formData.password.length < 6) {
+      newErrors.password = 'Password must be at least 6 characters';
+      isValid = false;
+    } else if (!/(?=.*\d)(?=.*[!@#$%^&*(),.?":{}|<>])/.test(formData.password)) {
+      newErrors.password = 'Password must contain at least 1 number and 1 special character';
+      isValid = false;
+    } else {
+      newErrors.password = '';
+    }
+    
+    if (!formData.confirmPassword) {
+      newErrors.confirmPassword = 'Please confirm your password';
+      isValid = false;
+    } else if (formData.confirmPassword !== formData.password) {
+      newErrors.confirmPassword = 'Passwords do not match';
+      isValid = false;
+    } else {
+      newErrors.confirmPassword = '';
+    }
 
     setErrors(newErrors);
     return isValid;
   };
 
-  const handleSignUp = () => {
+  const handleSignUp = async () => {
     if (validateForm() && agreed) {
-      console.log('Form is valid, proceeding with signup', {
-        ...formData,
-        phoneNumber: `${selectedCountry.callingCode}${formData.phone}`
-      });
+      setSubmitLoading(true);
+      try {
+
+        const gender = formData.gender.toLowerCase();
+        
+
+        const registrationData = {
+          name: formData.name,
+          email: formData.email,
+          phone_number: `${selectedCountry.callingCode}${formData.phone}`,
+          gender: gender,
+          role: userRole?.toLowerCase() || 'customer', 
+          consent: agreed,
+          password: formData.password
+        };
+        
+
+        setUserData({
+          name: formData.name,
+          email: formData.email,
+          phone: `${selectedCountry.callingCode}${formData.phone}`,
+          gender: formData.gender,
+        });
+        
+
+        router.push({
+          pathname: "/(auth)/signup_verification_method",
+          params: { 
+            email: formData.email,
+            phone: `${selectedCountry.callingCode}${formData.phone}`,
+         
+            registrationData: JSON.stringify(registrationData)
+          }
+        });
+      } catch (error) {
+        console.error('Error during signup:', error);
+        Alert.alert(
+          "Error", 
+          "An unexpected error occurred. Please try again."
+        );
+      } finally {
+        setSubmitLoading(false);
+      }
     } else if (!agreed) {
-      alert('Please agree to the Terms of Service and Privacy Policy');
+      Alert.alert("Agreement Required", "Please agree to the Terms of Service and Privacy Policy");
     }
   };
 
@@ -143,14 +205,14 @@ const SignUp = () => {
 
   return (
     <ScrollView className="flex-1 bg-white px-4">
-      {/* Header */}
+
       <TouchableOpacity onPress={() => router.push("/(auth)/welcome_screen")} className="flex-row items-center gap-1 mt-12">
         <Ionicons name="chevron-back" size={18} color="black" />
         <Text className="text-base font-semibold">Back</Text>
       </TouchableOpacity>
       <Text className="text-2xl font-bold mt-10">Sign up</Text>
 
-      {/* Form Fields */}
+
       <View className="mt-10 space-y-3 gap-6">
         <View>
           <TextInput
@@ -169,13 +231,14 @@ const SignUp = () => {
             value={formData.email}
             onChangeText={(text) => setFormData({ ...formData, email: text })}
             keyboardType="email-address"
+            autoCapitalize="none"
             className={`border ${errors.email ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 font-sans`}
             placeholderTextColor="#9CA3AF"
           />
           {errors.email ? <Text className="text-red-500 text-sm mt-1">{errors.email}</Text> : null}
         </View>
 
-        {/* Phone Input with Country Code */}
+
         <View>
           <View className="flex-row">
             <TouchableOpacity 
@@ -207,7 +270,7 @@ const SignUp = () => {
           {errors.phone ? <Text className="text-red-500 text-sm mt-1">{errors.phone}</Text> : null}
         </View>
 
-        {/* Gender Dropdown */}
+
         <View>
           <TouchableOpacity 
             onPress={() => setShowGenderModal(true)}
@@ -220,9 +283,62 @@ const SignUp = () => {
           </TouchableOpacity>
           {errors.gender ? <Text className="text-red-500 text-sm mt-1">{errors.gender}</Text> : null}
         </View>
+        
+
+        <View>
+          <View className="relative">
+            <TextInput
+              placeholder="Password"
+              value={formData.password}
+              onChangeText={(text) => setFormData({ ...formData, password: text })}
+              secureTextEntry={!showPassword}
+              className={`border ${errors.password ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 font-sans pr-12`}
+              placeholderTextColor="#9CA3AF"
+            />
+            <TouchableOpacity 
+              onPress={() => setShowPassword(!showPassword)}
+              className="absolute right-4 top-4"
+            >
+              <Ionicons 
+                name={showPassword ? "eye-off-outline" : "eye-outline"} 
+                size={24} 
+                color="gray" 
+              />
+            </TouchableOpacity>
+          </View>
+          {errors.password ? <Text className="text-red-500 text-sm mt-1">{errors.password}</Text> : null}
+          <Text className="text-gray-400 text-xs ml-1 mt-1">
+            At least 1 number and 1 special character
+          </Text>
+        </View>
+
+
+        <View>
+          <View className="relative">
+            <TextInput
+              placeholder="Confirm Password"
+              value={formData.confirmPassword}
+              onChangeText={(text) => setFormData({ ...formData, confirmPassword: text })}
+              secureTextEntry={!showConfirmPassword}
+              className={`border ${errors.confirmPassword ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 font-sans pr-12`}
+              placeholderTextColor="#9CA3AF"
+            />
+            <TouchableOpacity 
+              onPress={() => setShowConfirmPassword(!showConfirmPassword)}
+              className="absolute right-4 top-4"
+            >
+              <Ionicons 
+                name={showConfirmPassword ? "eye-off-outline" : "eye-outline"} 
+                size={24} 
+                color="gray" 
+              />
+            </TouchableOpacity>
+          </View>
+          {errors.confirmPassword ? <Text className="text-red-500 text-sm mt-1">{errors.confirmPassword}</Text> : null}
+        </View>
       </View>
 
-      {/* Terms Agreement */}
+
       <View className="flex-row items-start mt-4">
         <TouchableOpacity 
           onPress={() => setAgreed(!agreed)}
@@ -241,14 +357,19 @@ const SignUp = () => {
         </Text>
       </View>
 
-      {/* Sign Up Button */}
+
       <TouchableOpacity 
         onPress={handleSignUp}
-        className={`${agreed ? 'bg-primary' : 'bg-gray-300'} rounded-lg py-4 mt-6`}
+        disabled={submitLoading || !agreed}
+        className={`${agreed ? 'bg-primary' : 'bg-gray-300'} rounded-lg py-4 mt-6 flex-row justify-center`}
       >
-        <Text className="text-white text-center text-lg font-medium">
-          Sign Up
-        </Text>
+        {submitLoading ? (
+          <ActivityIndicator color="white" size="small" />
+        ) : (
+          <Text className="text-white text-center text-lg font-medium">
+            Sign Up
+          </Text>
+        )}
       </TouchableOpacity>
 
       {/* OR Divider */}
@@ -258,7 +379,7 @@ const SignUp = () => {
         <View className="flex-1 h-[1px] bg-gray-200" />
       </View>
 
-      {/* Socials Login Options */}
+
       <View className="flex-row justify-center space-x-3 gap-4">
         <TouchableOpacity className="w-14 h-14 border border-gray-200 rounded-lg items-center justify-center">
           <Image
@@ -280,7 +401,7 @@ const SignUp = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Login Link */}
+
       <View className="flex-row justify-center mt-6 mb-6">
         <Text className="text-gray-500 font-sans">Already have an account? </Text>
         <Link href="/(auth)/login" asChild>

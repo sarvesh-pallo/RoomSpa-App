@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Image, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { useRouter, Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../../context/authContext';
 
 const Login = () => {
   const router = useRouter();
+  const { login } = useAuth();
+  
   const [formData, setFormData] = useState({
     emailOrPhone: '',
     password: '',
@@ -15,6 +18,7 @@ const Login = () => {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   const validateForm = () => {
     let isValid = true;
@@ -41,27 +45,41 @@ const Login = () => {
     return isValid;
   };
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (validateForm()) {
-      // Proceed with login
-      console.log('Form is valid, proceeding with login', formData);
+      setIsLoading(true);
+      try {
+        const result = await login({
+          identifier: formData.emailOrPhone,
+          password: formData.password,
+        });
+
+        if (result.success) {
+          router.replace('/(home)/home');
+        } else {
+          Alert.alert('Login Failed', result.message || 'Invalid credentials. Please try again.');
+        }
+      } catch (error) {
+        console.error('Login error:', error);
+        Alert.alert(
+          'Error', 
+          'An unexpected error occurred. Please check your internet connection and try again.'
+        );
+      } finally {
+        setIsLoading(false);
+      }
     }
   };
 
   return (
     <ScrollView className="flex-1 bg-white px-4">
-      {/* Header */}
       <TouchableOpacity onPress={() => router.push("/(auth)/welcome_screen")} className="flex-row items-center gap-1 mt-12">
         <Ionicons name="chevron-back" size={18} color="black" />
         <Text className="text-base font-semibold">Back</Text>
       </TouchableOpacity>
-      <Text className="text-2xl font-bold mt-10">Log In</Text>
+      <Text className="text-2xl font-bold mt-10">Sign In</Text>
 
-      <Text className="text-2xl font-bold mt-8 text-center">Welcome back!</Text>
-      <Text className="text-gray-500 mt-2 text-center">Please log in to continue</Text>
-
-      {/* Form Fields */}
-      <View className="mt-14 space-y-3 gap-10">
+      <View className="mt-14 flex flex-col space-y-3 gap-8">
         <View>
           <TextInput
             placeholder="Email or phone number"
@@ -99,7 +117,6 @@ const Login = () => {
           {errors.password ? <Text className="text-red-500 text-sm mt-1">{errors.password}</Text> : null}
         </View>
 
-        {/* Remember Me & Forgot Password */}
         <View className="flex-row justify-between items-center">
           <TouchableOpacity 
             onPress={() => setRememberMe(!rememberMe)}
@@ -113,30 +130,32 @@ const Login = () => {
             <Text className="text-gray-600 ml-2 font-sans">Remember me</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push("/(auth)/forgot_password")}>
             <Text className="text-primary font-medium">Forgot Password?</Text>
           </TouchableOpacity>
         </View>
       </View>
 
-      {/* Login Button */}
       <TouchableOpacity 
         onPress={handleLogin}
+        disabled={isLoading}
         className="bg-primary rounded-lg py-4 mt-8"
       >
-        <Text className="text-white text-center text-lg font-medium">
-          Log In
-        </Text>
+        {isLoading ? (
+          <ActivityIndicator size="small" color="white" />
+        ) : (
+          <Text className="text-white text-center text-lg font-medium">
+            Sign In
+          </Text>
+        )}
       </TouchableOpacity>
 
-      {/* OR Divider */}
       <View className="flex-row items-center my-8">
         <View className="flex-1 h-[1px] bg-gray-200" />
         <Text className="mx-4 text-gray-400 font-medium">or continue with</Text>
         <View className="flex-1 h-[1px] bg-gray-200" />
       </View>
 
-      {/* Socials Login Options */}
       <View className="flex-row justify-center gap-4">
         <TouchableOpacity className="w-14 h-14 border border-gray-200 rounded-lg items-center justify-center">
           <Image
@@ -158,7 +177,6 @@ const Login = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Sign Up Link */}
       <View className="flex-row justify-center mt-8 mb-6">
         <Text className="text-gray-500 font-sans">Don't have an account? </Text>
         <Link href="/(auth)/signup" asChild>

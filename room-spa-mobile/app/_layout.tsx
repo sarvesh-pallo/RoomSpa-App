@@ -4,6 +4,7 @@ import "../global.css"
 import React from 'react';
 import { Poppins_400Regular, useFonts } from '@expo-google-fonts/poppins';
 import SplashScreen from "../components/SplashScreen";
+import { AuthProvider } from '../context/authContext';
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -15,16 +16,17 @@ export default function RootLayout() {
   }
 
   return (
-    <>
+    <AuthProvider>
       <Stack screenOptions={{
         headerShown: false,
         contentStyle: { fontFamily: 'Poppins_400Regular' }
       }}>
         <Stack.Screen name="index" options={{ headerShown: false }}/>
         <Stack.Screen name="onboarding" options={{ headerShown: false }}/>
-        <Stack.Screen name="auth" />
+        <Stack.Screen name="(auth)" options={{ headerShown: false }}/>
+        <Stack.Screen name="(home)" options={{ headerShown: false }}/>
       </Stack>
       <StatusBar style="auto" />
-    </>
+    </AuthProvider>
   );
 }
