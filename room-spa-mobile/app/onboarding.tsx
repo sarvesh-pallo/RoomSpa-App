@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AntDesign } from '@expo/vector-icons';
 import * as Progress from 'react-native-progress';
 import * as Haptics from 'expo-haptics';
+import { useAuth } from "../context/authContext";
 
 import image1 from "../assets/images/onboarding/1.png";
 import image2 from "../assets/images/onboarding/2.png";
@@ -37,19 +38,24 @@ export default function Onboarding() {
   const [currentIndex, setCurrentIndex] = useState(0);
   const slide = slides[currentIndex];
   const router = useRouter();
+  const { setOnboardingDone } = useAuth();
 
   const handleNext = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setCurrentIndex((prev) => prev + 1);
   };
 
-  const handleSkip = () => {
+  const handleSkip = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    await setOnboardingDone(true);
     router.push('/(auth)/login_selection');
   };
 
-  const handleGo = () => {
+  const handleGo = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+    await setOnboardingDone(true);
     router.push('/(auth)/login_selection');
   };
 

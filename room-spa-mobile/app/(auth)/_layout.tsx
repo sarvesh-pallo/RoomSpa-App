@@ -32,7 +32,47 @@ export default function AuthLayout() {
           options={{ headerShown: false }}
         />
         <Stack.Screen 
+          name="sign_in"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen 
           name="signup"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen 
+          name="phone_verification"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen 
+          name="set_password"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen 
+          name="forgot_password"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen 
+          name="verify_reset_code"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen 
+          name="set_new_password"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen 
+          name="customer_onboarding"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen 
+          name="therapist_onboarding"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen 
+          name="verification_email_phone"
+          options={{ headerShown: false }}
+        />
+        <Stack.Screen 
+          name="signup_verification_method"
           options={{ headerShown: false }}
         />
       </Stack>
