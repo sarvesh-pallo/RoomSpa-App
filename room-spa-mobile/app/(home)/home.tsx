@@ -628,7 +628,10 @@ export default function Home() {
           <Text className="text-xs mt-1 text-gray-500">Offer</Text>
         </TouchableOpacity>
         
-        <TouchableOpacity className="items-center">
+        <TouchableOpacity 
+          className="items-center"
+          onPress={() => router.push('/(home)/profile')}
+        >
           <Ionicons name="person-outline" size={24} color="gray" />
           <Text className="text-xs mt-1 text-gray-500">Profile</Text>
         </TouchableOpacity>
@@ -638,22 +641,26 @@ export default function Home() {
         visible={showCongratulationsModal}
         transparent={true}
         animationType="fade"
+        onRequestClose={() => setShowCongratulationsModal(false)}
       >
         <View className="flex-1 justify-center items-center bg-black/50">
           <View className="bg-white rounded-2xl w-[85%] p-6">
             <TouchableOpacity 
               onPress={() => setShowCongratulationsModal(false)}
               className="absolute top-3 right-3 z-10"
+              activeOpacity={0.7}
             >
-              <Ionicons name="close" size={24} color="gray" />
+              <Ionicons name="close" size={24} color="#888" />
             </TouchableOpacity>
             
             <View className="items-center pt-4">
-              <View className="w-24 h-24 rounded-full bg-green-100 items-center justify-center mb-6">
-                <Ionicons name="checkmark" size={50} color="green" />
+              <View className="w-24 h-24 bg-green-100 rounded-full items-center justify-center mb-6">
+                <View className="w-16 h-16 items-center justify-center">
+                  <Ionicons name="checkmark" size={48} color="#4CAF50" />
+                </View>
               </View>
               <Text className="text-2xl font-bold mb-2">Congratulations</Text>
-              <Text className="text-gray-600 text-center text-base">
+              <Text className="text-gray-500 text-center text-base">
                 Your account is ready to use. You will be redirected to the Home Page in a few seconds.
               </Text>
             </View>

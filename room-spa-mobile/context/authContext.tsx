@@ -104,6 +104,7 @@ interface AuthContextType {
   userRole: string | null;
   setUserRole: (role: string | null) => void;
   checkOnboardingStatus: () => Promise<boolean>;
+  checkTherapistOnboardingStatus: () => Promise<boolean>;
 }
 
 export const AuthContext = createContext<AuthContextType>({
@@ -136,6 +137,7 @@ export const AuthContext = createContext<AuthContextType>({
   userRole: null,
   setUserRole: () => {},
   checkOnboardingStatus: async () => false,
+  checkTherapistOnboardingStatus: async () => false,
 });
 
 export const useAuth = () => useContext(AuthContext);
@@ -299,6 +301,7 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
       const response = await loginUser(credentials);
       
       if (response.success) {
+        // Store and set the tokens if they are available
         if (response.access_token && response.refresh_token) {
           await storeTokens(response.access_token, response.refresh_token);
           setAuthTokenState(response.access_token);
@@ -311,12 +314,31 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
           setIsAuthenticated(true);
         }
         
+        // Update the user data if available
         if (response.data) {
           await setUserData({
             ...userData,
-            ...response.data,
-            role: response.data.role || userRole,
+            name: response.data.name,
+            email: response.data.email,
+            phone: response.data.phone_number,
+            gender: response.data.gender,
+            role: response.data.role,
           });
+          
+          // Set the user role
+          if (response.data.role) {
+            setUserRole(response.data.role);
+          }
+          
+          // Check if onboarding is completed
+          if (response.data.is_onboarding_completed !== undefined) {
+            await setOnboardingDone(response.data.is_onboarding_completed);
+          } else {
+            // If not explicitly defined, check if we have enough data to consider onboarding complete
+            const isOnboardingDoneDefault = !!(response.data.address || 
+              (response.data.role?.toLowerCase() === 'therapist' && response.data.therapist_profile_completed));
+            await setOnboardingDone(isOnboardingDoneDefault);
+          }
         }
         
         return { success: true, message: response.message };
@@ -432,16 +454,87 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
   const logout = async () => {
     setIsLoading(true);
     try {
+      // Note: We intentionally don't clear the 'appOnboardingComplete' flag in AsyncStorage
+      // so users don't have to go through app onboarding again after logging out
+      
       await removeAuthToken();
       await removeUserData();
       setAuthTokenState(null);
       setRefreshTokenState(null);
       setIsAuthenticated(false);
       setUserDataState({});
+      
+      // Only reset role-specific onboarding status, not app onboarding
+      await storeOnboardingState(false);
+      setOnboardingDoneState(false);
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const checkTherapistOnboardingStatus = async (): Promise<boolean> => {
+    if (!authToken || userRole?.toLowerCase() !== 'therapist') {
+      return false;
+    }
+
+    try {
+      // Check therapist location data
+      const locationResponse = await fetch(`${API_BASE_URL}/therapist/location/`, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${authToken}`,
+        },
+      });
+
+      // Check therapist pictures data
+      const picturesResponse = await fetch(`${API_BASE_URL}/therapist/pictures/`, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${authToken}`,
+        },
+      });
+
+      let locationData;
+      let picturesData;
+      
+      // Try to parse responses as JSON
+      try {
+        if (locationResponse.ok) {
+          locationData = await locationResponse.json();
+        }
+      } catch (e) {
+        console.error('Error parsing location response:', e);
+      }
+
+      try {
+        if (picturesResponse.ok) {
+          picturesData = await picturesResponse.json();
+        }
+      } catch (e) {
+        console.error('Error parsing pictures response:', e);
+      }
+
+      // If both responses are empty or failed, therapist onboarding is not complete
+      const isLocationComplete = locationData && Object.keys(locationData).length > 0;
+      const isPicturesComplete = picturesData && Object.keys(picturesData).length > 0;
+      
+      const isOnboardingComplete = isLocationComplete && isPicturesComplete;
+      
+      // Update the onboarding state
+      if (!isOnboardingComplete) {
+        await setOnboardingDone(false);
+      } else {
+        await setOnboardingDone(true);
+      }
+      
+      return isOnboardingComplete;
+    } catch (error) {
+      console.error('Error checking therapist onboarding status:', error);
+      return false;
     }
   };
   
@@ -472,7 +565,8 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
         isLoading,
         userRole,
         setUserRole,
-        checkOnboardingStatus
+        checkOnboardingStatus,
+        checkTherapistOnboardingStatus
       }}
     >
       {children}

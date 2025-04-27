@@ -55,8 +55,7 @@ const OtpVerification = () => {
     try {
       const response = await requestPasswordReset({
         identifier: identifier as string,
-        method: method as 'email' | 'sms'
-      });
+        });
       
       if (response.success) {
         setSecondsLeft(60);
@@ -85,11 +84,11 @@ const OtpVerification = () => {
     try {
       const response = await verifyResetCode({
         identifier: identifier as string, 
-        code: fullCode
+        verification_token: fullCode
       });
 
       if (response.success) {
-        // Navigate to set new password screen
+
         router.push({
           pathname: '/(auth)/set_new_password',
           params: { 
@@ -110,7 +109,7 @@ const OtpVerification = () => {
 
   return (
     <ScrollView className="flex-1 bg-white px-4">
-      {/* Header */}
+
       <TouchableOpacity onPress={() => router.back()} className="flex-row items-center gap-1 mt-12">
         <Ionicons name="chevron-back" size={18} color="black" />
         <Text className="text-base font-semibold">Back</Text>
@@ -123,7 +122,7 @@ const OtpVerification = () => {
           : `***** ***${(identifier as string)?.slice(-2)}`}
       </Text>
 
-      {/* Code input fields */}
+
       <View className="flex-row justify-between mt-8">
         {[0, 1, 2, 3, 4, 5].map((index) => (
           <TextInput
@@ -141,7 +140,7 @@ const OtpVerification = () => {
         ))}
       </View>
 
-      {/* Error message */}
+
       {error ? (
         <View className="mt-2 flex-row items-center">
           <Ionicons name="alert-circle" size={18} color="#EF4444" />
@@ -149,7 +148,7 @@ const OtpVerification = () => {
         </View>
       ) : null}
 
-      {/* Resend code section */}
+
       <View className="mt-6 flex-row items-center justify-center">
         <Text className="text-gray-600">Didn't receive code? </Text>
         {resending ? (

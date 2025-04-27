@@ -1,53 +1,91 @@
-import React, { useState, useEffect } from "react";
-import { View } from "react-native";
-import SplashScreen from "../components/SplashScreen";
-import { useRouter } from "expo-router";
-import { useAuth } from "../context/authContext";
+import React, { useEffect, useState } from 'react';
+import { Redirect } from 'expo-router';
+import { useAuth } from '../context/authContext';
+import { ActivityIndicator, View } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function Index() {
-  const [isSplashVisible, setIsSplashVisible] = useState(true);
-  const router = useRouter();
-  const { checkOnboardingStatus, isAuthenticated } = useAuth();
+  const { 
+    isAuthenticated, 
+    isOnboardingDone, 
+    userRole, 
+    isLoading, 
+    checkTherapistOnboardingStatus 
+  } = useAuth();
+  
+  const [appOnboardingComplete, setAppOnboardingComplete] = useState<boolean | null>(null);
+  const [checkingTherapistStatus, setCheckingTherapistStatus] = useState(false);
+
 
   useEffect(() => {
-    const checkStatus = async () => {
-
-      const splashTimer = setTimeout(() => {
-        setIsSplashVisible(false);
-      }, 2000);
-
+    const checkAppOnboarding = async () => {
       try {
-
-        const hasCompletedOnboarding = await checkOnboardingStatus();
-        
-
-        if (hasCompletedOnboarding) {
-
-          if (isAuthenticated) {
-            router.replace('/(home)/home');
-          } else {
-            router.replace('/(auth)/login_selection');
-          }
-        } else {
-
-          router.replace('/onboarding');
-        }
+        const value = await AsyncStorage.getItem('appOnboardingComplete');
+        setAppOnboardingComplete(value === 'true');
       } catch (error) {
-        console.error('Error checking status:', error);
-
-        router.replace('/onboarding');
+        console.error('Error checking app onboarding status:', error);
+        setAppOnboardingComplete(false);
       }
-
-      return () => clearTimeout(splashTimer);
     };
+    checkAppOnboarding();
+  }, []);
 
-    checkStatus();
-  }, [router, checkOnboardingStatus, isAuthenticated]);
 
-  if (isSplashVisible) {
-    return <SplashScreen />;
+  useEffect(() => {
+    const checkTherapistStatus = async () => {
+      if (isAuthenticated && userRole?.toLowerCase() === 'therapist' && !isLoading) {
+        setCheckingTherapistStatus(true);
+        try {
+
+          await checkTherapistOnboardingStatus();
+        } catch (error) {
+          console.error('Failed to check therapist status:', error);
+        } finally {
+          setCheckingTherapistStatus(false);
+        }
+      }
+    };
+    
+    checkTherapistStatus();
+  }, [isAuthenticated, userRole, isLoading, checkTherapistOnboardingStatus]);
+
+
+  if (isLoading || appOnboardingComplete === null || checkingTherapistStatus) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color="#9E39BF" />
+      </View>
+    );
   }
 
 
-  return <View className="flex-1 bg-white" />
+  if (isAuthenticated) {
+
+    if (isOnboardingDone) {
+
+      if (userRole?.toLowerCase() === 'therapist') {
+        return <Redirect href="/(home)/therapist_home" />;
+      } else {
+        return <Redirect href="/(home)/home" />;
+      }
+    } else {
+
+
+      if (userRole?.toLowerCase() === 'therapist') {
+        return <Redirect href="/(auth)/therapist_onboarding" />;
+      } else if (userRole?.toLowerCase() === 'customer') {
+        return <Redirect href="/(auth)/customer_onboarding" />;
+      }
+
+    }
+  }
+  
+
+  if (!appOnboardingComplete) {
+
+    return <Redirect href="/onboarding" />;
+  } else {
+
+    return <Redirect href="/(auth)/welcome_screen" />;
+  }
 }

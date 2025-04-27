@@ -5,6 +5,7 @@ import { AntDesign } from '@expo/vector-icons';
 import * as Progress from 'react-native-progress';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from "../context/authContext";
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import image1 from "../assets/images/onboarding/1.png";
 import image2 from "../assets/images/onboarding/2.png";
@@ -48,6 +49,8 @@ export default function Onboarding() {
   const handleSkip = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
 
+
+    await AsyncStorage.setItem('appOnboardingComplete', 'true');
     await setOnboardingDone(true);
     router.push('/(auth)/login_selection');
   };
@@ -55,6 +58,8 @@ export default function Onboarding() {
   const handleGo = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
+
+    await AsyncStorage.setItem('appOnboardingComplete', 'true');
     await setOnboardingDone(true);
     router.push('/(auth)/login_selection');
   };

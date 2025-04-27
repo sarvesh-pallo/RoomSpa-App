@@ -6,7 +6,7 @@ import { useAuth } from '../../context/authContext';
 
 const Login = () => {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, isOnboardingDone, userRole } = useAuth();
   
   const [formData, setFormData] = useState({
     emailOrPhone: '',
@@ -55,7 +55,37 @@ const Login = () => {
         });
 
         if (result.success) {
-          router.replace('/(home)/home');
+
+          console.log('User role after login:', userRole);
+          
+
+          if (!userRole) {
+            console.log('No user role found, redirecting to role selection');
+            router.replace('/(auth)/login_selection');
+            return;
+          }
+          
+
+          if (!isOnboardingDone) {
+
+            const role = userRole?.toLowerCase() || '';
+            if (role === 'therapist') {
+              router.replace('/(auth)/therapist_onboarding');
+            } else if (role === 'customer') {
+              router.replace('/(auth)/customer_onboarding');
+            } else {
+
+              console.log('Unexpected role format, redirecting to role selection');
+              router.replace('/(auth)/login_selection');
+            }
+          } else {
+
+            if (userRole?.toLowerCase() === 'therapist') {
+              router.replace('/(home)/therapist_home');
+            } else {
+              router.replace('/(home)/home');
+            }
+          }
         } else {
           Alert.alert('Login Failed', result.message || 'Invalid credentials. Please try again.');
         }
