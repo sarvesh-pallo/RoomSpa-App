@@ -1,44 +1,49 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, Image, Alert, ActivityIndicator } from 'react-native';
-import { useRouter } from 'expo-router';
+import React from 'react';
+import { View, Text, TouchableOpacity, Image } from 'react-native';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useUserRole } from './_layout';
-import { API_BASE_URL } from '@env';
-import { checkApiConnection } from '@/services/authService';
+import { useAuth } from '../../context/authContext';
 
 const LoginSelectionScreen = () => {
   const router = useRouter();
-  const { setUserRole } = useUserRole();
-  const [testing, setTesting] = useState(false);
+  const { nextScreen } = useLocalSearchParams();
+  const { setUserRole: setLayoutUserRole } = useUserRole();
+  const { setUserRole: setAuthUserRole } = useAuth();
 
-  const handleRoleSelection = (role: string) => {
-    setUserRole(role);
-    router.push('/(auth)/welcome_screen');
-  };
-
-  const handleTestConnection = async () => {
-    setTesting(true);
-    try {
-      const result = await checkApiConnection();
-      if (result.success) {
-        Alert.alert('Success', `Connected successfully to the API server at ${result.baseUrl}`);
+  const handleRoleSelection = async (role: string) => {
+    // Set the role in both contexts
+    setLayoutUserRole(role);
+    await setAuthUserRole(role);
+    
+    console.log(`Role selected: ${role}, nextScreen: ${nextScreen}`);
+    
+    // Navigate to the appropriate screen based on the nextScreen parameter
+    if (nextScreen === 'signup') {
+      router.replace('/(auth)/signup');
+    } else if (nextScreen === 'login') {
+      router.replace('/(auth)/login');
+    } else if (!nextScreen) {
+      // If no nextScreen param is provided, this means we're coming from login process
+      // Direct to appropriate onboarding based on role
+      if (role.toLowerCase() === 'therapist') {
+        router.replace('/(auth)/therapist_onboarding');
       } else {
-        Alert.alert('Connection Failed', result.message);
+        router.replace('/(auth)/customer_onboarding');
       }
-    } catch (error) {
-      Alert.alert('Error', 'An unexpected error occurred during the connection test.');
-    } finally {
-      setTesting(false);
+    } else {
+      // Default fallback
+      router.replace('/(auth)/login');
     }
   };
 
   return (
     <View className="flex-1 justify-center items-center bg-white">
-      <Text className="text-2xl font-bold mb-2">Login As A</Text>
+      <Text className="text-2xl font-bold mb-2">Continue As A</Text>
       <Text className="text-lg text-gray-500 mb-8">Choose what your position is</Text>
       <View className="flex-row px-6 justify-between w-full">
-        <TouchableOpacity 
-          className="items-center" 
-          onPress={() => handleRoleSelection('Customer')}
+        <TouchableOpacity
+          className="items-center"
+          onPress={() => handleRoleSelection('customer')}
         >
           <View className='bg-primary-2 rounded-full h-[139px] w-[139px] flex justify-end items-center'>
             <Image
@@ -48,9 +53,9 @@ const LoginSelectionScreen = () => {
           </View>
           <Text className="text-lg font-bold mt-2">CUSTOMER</Text>
         </TouchableOpacity>
-        <TouchableOpacity 
-          className="items-center" 
-          onPress={() => handleRoleSelection('Therapist')}
+        <TouchableOpacity
+          className="items-center"
+          onPress={() => handleRoleSelection('therapist')}
         >
           <View className='bg-primary-2 rounded-full h-[139px] w-[139px] flex justify-end items-center'>
             <Image
@@ -58,25 +63,7 @@ const LoginSelectionScreen = () => {
               className='h-40 w-40'
             />
           </View>
-          <Text className="text-lg font-bold mt-2">Therapist</Text>
-        </TouchableOpacity>
-      </View>
-      
-      {/* API Connection Test Button */}
-      <View className="absolute bottom-8 w-full px-6">
-        <TouchableOpacity 
-          className="bg-gray-200 rounded-lg py-3 mt-4 flex-row justify-center items-center"
-          onPress={handleTestConnection}
-          disabled={testing}
-        >
-          {testing ? (
-            <ActivityIndicator size="small" color="#9E39BF" />
-          ) : (
-            <>
-              <Text className="text-gray-700 mr-2">Test API Connection</Text>
-              <Text className="text-xs text-gray-500">({API_BASE_URL})</Text>
-            </>
-          )}
+          <Text className="text-lg font-bold mt-2">THERAPIST</Text>
         </TouchableOpacity>
       </View>
     </View>

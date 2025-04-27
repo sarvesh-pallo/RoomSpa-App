@@ -6,6 +6,7 @@ export default function HomeLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="home" />
       <Stack.Screen name="therapist_home" />
+      <Stack.Screen name="profile" />
     </Stack>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, Image, Modal, ScrollView, ActivityIndicator, Alert } from 'react-native';
-import { useRouter, Link } from 'expo-router';
+import { useRouter, Link, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/authContext';
 
@@ -12,7 +12,20 @@ interface Country {
 
 const SignUp = () => {
   const router = useRouter();
-  const { setUserData, selectedCountry, setSelectedCountry, userRole } = useAuth();
+  const params = useLocalSearchParams();
+  const { setUserData, selectedCountry, setSelectedCountry, userRole, setUserRole } = useAuth();
+  
+  const roleFromParams = params.role as string | undefined;
+  
+  const [localRole] = useState<string>(
+    roleFromParams?.toLowerCase() || userRole?.toLowerCase() || 'customer'
+  );
+  
+  useEffect(() => {
+    if (!userRole && localRole) {
+      setUserRole(localRole);
+    }
+  }, [userRole, localRole, setUserRole]);
   
   const [formData, setFormData] = useState({
     name: '',
@@ -152,35 +165,38 @@ const SignUp = () => {
     if (validateForm() && agreed) {
       setSubmitLoading(true);
       try {
-
         const gender = formData.gender.toLowerCase();
         
+        const role = localRole || 'customer';
 
         const registrationData = {
           name: formData.name,
           email: formData.email,
           phone_number: `${selectedCountry.callingCode}${formData.phone}`,
           gender: gender,
-          role: userRole?.toLowerCase() || 'customer', 
+          role: role, 
           consent: agreed,
-          password: formData.password
+          password: formData.password,
+          verification_method: ""
         };
         
+        if (!userRole) {
+          setUserRole(role);
+        }
 
         setUserData({
           name: formData.name,
           email: formData.email,
           phone: `${selectedCountry.callingCode}${formData.phone}`,
           gender: formData.gender,
+          role: role
         });
         
-
         router.push({
           pathname: "/(auth)/signup_verification_method",
           params: { 
             email: formData.email,
             phone: `${selectedCountry.callingCode}${formData.phone}`,
-         
             registrationData: JSON.stringify(registrationData)
           }
         });
@@ -411,7 +427,7 @@ const SignUp = () => {
         </Link>
       </View>
 
-      {/* Gender Selection Modal */}
+
       <Modal
         visible={showGenderModal}
         transparent={true}
@@ -441,7 +457,7 @@ const SignUp = () => {
         </View>
       </Modal>
 
-      {/* Country Code Modal */}
+
       <Modal
         visible={showCountryModal}
         transparent={true}

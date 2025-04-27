@@ -1,12 +1,16 @@
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, ScrollView, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TextInput, TouchableOpacity, Image, ScrollView, ActivityIndicator, Alert, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/authContext';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system';
+import * as Location from 'expo-location';
+import { API_BASE_URL } from '@env';
+import { uploadTherapistPictures } from '../../services/imageUploadService';
+import { updateTherapistLocation, updateTherapistServices, updateBankDetails } from '../../services/therapistService';
 
-// Define service types
+
 const servicesList = [
     { id: 'foot', label: 'Foot' },
     { id: 'thai', label: 'Thai' },
@@ -20,17 +24,22 @@ const servicesList = [
 
 const TherapistOnboarding = () => {
     const router = useRouter();
-    const { setOnboardingDone, userData, setUserData } = useAuth();
+    const { setOnboardingDone, userData, setUserData, authToken } = useAuth();
 
-    // Step management
+
     const [currentStep, setCurrentStep] = useState(0);
-    const totalSteps = 5; // Location, Pictures, Services, Bank Details, Terms
+    const totalSteps = 5;
 
-    // Form data states
+
     const [locationData, setLocationData] = useState({
         address: '',
         serviceRadius: '',
+        latitude: null as number | null,
+        longitude: null as number | null,
     });
+
+    const [locationPermissionGranted, setLocationPermissionGranted] = useState<boolean>(false);
+    const [isLocationLoading, setIsLocationLoading] = useState<boolean>(false);
 
     const [picturesData, setPicturesData] = useState({
         profilePicture: null as string | null,
@@ -50,7 +59,75 @@ const TherapistOnboarding = () => {
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [loading, setLoading] = useState(false);
 
-    // Handle image selection
+
+    const requestLocationPermission = async () => {
+        setIsLocationLoading(true);
+        try {
+            const { status } = await Location.requestForegroundPermissionsAsync();
+            if (status !== 'granted') {
+                Alert.alert(
+                    'Location Permission Required',
+                    'We need your location to provide accurate service area information. Please allow location access.',
+                    [{ text: 'OK' }]
+                );
+                setLocationPermissionGranted(false);
+                return;
+            }
+            
+            setLocationPermissionGranted(true);
+            
+            const location = await Location.getCurrentPositionAsync({
+                accuracy: Location.Accuracy.High
+            });
+            
+            setLocationData(prev => ({
+                ...prev,
+                latitude: location.coords.latitude,
+                longitude: location.coords.longitude
+            }));
+            
+            // Get address from coordinates
+            try {
+                const geoCodeResult = await Location.reverseGeocodeAsync({
+                    latitude: location.coords.latitude,
+                    longitude: location.coords.longitude
+                });
+                
+                if (geoCodeResult.length > 0) {
+                    const address = geoCodeResult[0];
+                    const formattedAddress = [
+                        address.street, 
+                        address.district,
+                        address.city,
+                        address.region,
+                        address.postalCode,
+                        address.country
+                    ].filter(Boolean).join(', ');
+                    
+                    setLocationData(prev => ({
+                        ...prev,
+                        address: formattedAddress
+                    }));
+                }
+            } catch (error) {
+                console.error('Error getting address from coordinates:', error);
+            }
+        } catch (error) {
+            console.error('Error requesting location permission:', error);
+            Alert.alert('Error', 'Failed to access location. Please try again.');
+        } finally {
+            setIsLocationLoading(false);
+        }
+    };
+
+    useEffect(() => {
+
+        if (currentStep === 0) {
+            requestLocationPermission();
+        }
+    }, [currentStep]);
+
+
     const handleImagePicker = async (field: 'profilePicture' | 'certificate' | 'nationalId' | number) => {
         try {
             const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -77,7 +154,7 @@ const TherapistOnboarding = () => {
                 } else if (field === 'nationalId') {
                     setPicturesData(prev => ({ ...prev, nationalId: selectedImage }));
                 } else if (typeof field === 'number') {
-                    // For additional pictures
+
                     const updatedPictures = [...picturesData.additionalPictures];
                     updatedPictures[field] = selectedImage;
                     setPicturesData(prev => ({ ...prev, additionalPictures: updatedPictures }));
@@ -89,7 +166,7 @@ const TherapistOnboarding = () => {
         }
     };
 
-    // Toggle service selection
+
     const toggleService = (serviceId: string) => {
         setSelectedServices(prev =>
             prev.includes(serviceId)
@@ -99,6 +176,24 @@ const TherapistOnboarding = () => {
     };
 
     const handleNextStep = () => {
+
+        if (currentStep === 0) {
+
+            if (!locationData.address.trim()) {
+                Alert.alert('Error', 'Please enter your address');
+                return;
+            }
+            if (!locationData.serviceRadius.trim()) {
+                Alert.alert('Error', 'Please enter your service radius');
+                return;
+            }
+            if (!locationData.latitude || !locationData.longitude) {
+                Alert.alert('Location Required', 'Please allow access to your location to continue');
+                requestLocationPermission();
+                return;
+            }
+        }
+
         if (currentStep < totalSteps - 1) {
             setCurrentStep(currentStep + 1);
         } else {
@@ -114,11 +209,78 @@ const TherapistOnboarding = () => {
         }
     };
 
+
     const handleSubmitApplication = async () => {
         try {
             setLoading(true);
 
-            // Save all therapist data to UserData context
+            if (!authToken) {
+                Alert.alert('Error', 'Authentication token is missing. Please log in again.');
+                return;
+            }
+
+
+            const locationResponse = await updateTherapistLocation({
+                address: locationData.address,
+                service_radius: locationData.serviceRadius,
+                latitude: String(locationData.latitude),
+                longitude: String(locationData.longitude)
+            });
+
+            if (!locationResponse.success) {
+                throw new Error(locationResponse.error || 'Failed to submit location data');
+            }
+
+
+            const servicesObj = {};
+            selectedServices.forEach(service => {
+                servicesObj[service] = 0; 
+                
+            });
+
+
+            const servicesResponse = await updateTherapistServices(servicesObj);
+
+            if (!servicesResponse.success) {
+                throw new Error(servicesResponse.error || 'Failed to submit services data');
+            }
+
+
+            const bankDetailsResponse = await updateBankDetails({
+                bank_name: bankData.bankName,
+                account_number: bankData.accountNumber,
+                swift_code: bankData.swiftCode
+            });
+
+            if (!bankDetailsResponse.success) {
+                throw new Error(bankDetailsResponse.error || 'Failed to submit bank details data');
+            }
+
+
+            if (picturesData.profilePicture || 
+                picturesData.additionalPictures.some(pic => pic !== null) ||
+                picturesData.certificate ||
+                picturesData.nationalId) {
+                
+
+                    const validAdditionalPictures = picturesData.additionalPictures.filter(
+                    (pic): pic is string => pic !== null
+                );
+                
+                const uploadResponse = await uploadTherapistPictures({
+                    profilePicture: picturesData.profilePicture || undefined,
+                    certificate: picturesData.certificate || undefined, 
+                    nationalId: picturesData.nationalId || undefined,
+                    additionalPictures: validAdditionalPictures.length > 0 ? validAdditionalPictures : undefined
+                });
+                
+                if (!uploadResponse.success) {
+                    console.error('Image upload failed:', uploadResponse.error);
+                    Alert.alert('Warning', 'We were able to save your basic information, but there was an issue uploading your pictures. You can try again later from your profile settings.');
+                }
+            }
+
+
             setUserData({
                 ...userData,
                 therapistData: {
@@ -126,53 +288,79 @@ const TherapistOnboarding = () => {
                     pictures: picturesData,
                     services: selectedServices,
                     bankDetails: bankData,
-                    status: 'pending' // pending approval
+                    status: 'pending' 
+                    
                 }
             });
 
-            // In a real app, you'd send this data to your backend API
-            console.log('Submitting therapist application:', {
-                locationData,
-                picturesData,
-                selectedServices,
-                bankData
-            });
 
-            // Mark onboarding as complete
             setOnboardingDone(true);
 
-            // Navigate to home screen
-            router.push('/(home)/home');
+
+            router.push({
+                pathname: '/(home)/therapist_home',
+                params: { showCongrats: 'true' }
+            });
+            
         } catch (error) {
             console.error('Error submitting application:', error);
-            alert('Error submitting your application. Please try again.');
+            Alert.alert('Error', error instanceof Error ? error.message : 'Error submitting your application. Please try again.');
         } finally {
             setLoading(false);
         }
     };
 
-    // Render location details step
+
     const renderLocationDetailsStep = () => (
         <View className="flex-1">
             <Text className="text-2xl font-bold text-center">Therapist Onboarding</Text>
-            <Text className="text-gray-500 mt-1 text-center">Location Details</Text>
+            <Text className="text-gray-500 mt-1 text-center mb-4">Location Details</Text>
 
-            <View className="mt-8 space-y-6 gap-5">
-                <TextInput
-                    placeholder="Complete Address&#10;(Street, City, Province, Postal Code)"
-                    value={locationData.address}
-                    onChangeText={(text) => setLocationData({ ...locationData, address: text })}
-                    className="border border-gray-200 rounded-lg p-4 bg-gray-50"
-                    placeholderTextColor="#9CA3AF"
-                    multiline={true}
-                    numberOfLines={4}
-                />
+            {!locationPermissionGranted && (
+                <View className="bg-purple-100 p-4 rounded-lg mb-6">
+                    <Text className="text-primary font-medium mb-2">Location Permission Required</Text>
+                    <Text className="text-gray-600 mb-3">
+                        We need your location to set up your service area correctly. This helps customers find you easily.
+                    </Text>
+                    <TouchableOpacity 
+                        onPress={requestLocationPermission}
+                        className="bg-primary py-2 px-4 rounded-lg self-start"
+                        disabled={isLocationLoading}
+                    >
+                        {isLocationLoading ? (
+                            <ActivityIndicator size="small" color="white" />
+                        ) : (
+                            <Text className="text-white font-medium">Allow Location Access</Text>
+                        )}
+                    </TouchableOpacity>
+                </View>
+            )}
+
+            <View className="mt-2 space-y-6">
+                <View>
+                    <TextInput
+                        placeholder="Complete Address&#10;(Street, City, Province, Postal Code)"
+                        value={locationData.address}
+                        onChangeText={(text) => setLocationData({ ...locationData, address: text })}
+                        className="border border-gray-200 rounded-lg p-4 bg-gray-50"
+                        placeholderTextColor="#9CA3AF"
+                        multiline={true}
+                        numberOfLines={4}
+                    />
+                    <Text className="mt-1 text-xs text-gray-500">
+                        This address will be displayed to customers in your area
+                    </Text>
+                </View>
 
                 <View>
                     <TextInput
                         placeholder="Service Radius in KM"
                         value={locationData.serviceRadius}
-                        onChangeText={(text) => setLocationData({ ...locationData, serviceRadius: text })}
+                        onChangeText={(text) => {
+
+                            const filtered = text.replace(/[^0-9.]/g, '');
+                            setLocationData({ ...locationData, serviceRadius: filtered });
+                        }}
                         keyboardType="numeric"
                         className="border border-gray-200 rounded-lg p-4 bg-gray-50"
                         placeholderTextColor="#9CA3AF"
@@ -187,7 +375,6 @@ const TherapistOnboarding = () => {
             </View>
         </View>
     );
-
 
     const renderPicturesStep = () => (
         <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
@@ -275,7 +462,6 @@ const TherapistOnboarding = () => {
         </ScrollView>
     );
 
-
     const renderBankDetailsStep = () => (
         <View className="flex-1">
             <Text className="text-2xl font-bold text-center">Therapist Onboarding</Text>
@@ -309,7 +495,6 @@ const TherapistOnboarding = () => {
             </View>
         </View>
     );
-
 
     const renderServicesStep = () => (
         <View className="flex-1">
@@ -374,7 +559,6 @@ const TherapistOnboarding = () => {
                         </View>
                     </View>
 
-
                     <View className="flex-row mb-6">
                         <View className="w-1/3">
                             <TouchableOpacity
@@ -411,7 +595,6 @@ const TherapistOnboarding = () => {
                         </View>
                     </View>
 
-
                     <View className="flex-row mb-6">
                         <View className="w-2/3">
                             <TouchableOpacity
@@ -430,7 +613,6 @@ const TherapistOnboarding = () => {
                             </TouchableOpacity>
                         </View>
                     </View>
-
 
                     <View className="flex-row">
                         <View className="w-1/3">
@@ -472,7 +654,6 @@ const TherapistOnboarding = () => {
         </View>
     );
 
-
     const renderTermsStep = () => (
         <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
             <Text className="text-2xl font-bold text-center">Final Confirmation &</Text>
@@ -506,7 +687,6 @@ const TherapistOnboarding = () => {
                 <Text className="text-base mb-1 mt-3">5. Legal & Termination</Text>
                 <Text className="text-sm mb-1">5.1 Violation of these terms may result in the termination of your SPA center's account without prior notice.</Text>
                 <Text className="text-sm mb-1">5.2 The platform reserves the right to modify these terms at any time. SPA centers will be notified of any significant changes.</Text>
-
 
                 <View className="flex-row items-start my-6">
                     <TouchableOpacity 
@@ -576,7 +756,7 @@ const TherapistOnboarding = () => {
 
     return (
         <View className="flex-1 bg-white px-4 pb-8">
-            {/* Header */}
+
             <TouchableOpacity
                 onPress={handlePreviousStep}
                 className="flex-row items-center gap-1 mt-12 mb-4"
@@ -585,12 +765,12 @@ const TherapistOnboarding = () => {
                 <Text className="text-base font-semibold">Back</Text>
             </TouchableOpacity>
 
-            {/* Content */}
+
             <View className="flex-1">
                 {renderCurrentStep()}
             </View>
 
-            {/* Next Button */}
+
             {renderButton()}
         </View>
     );

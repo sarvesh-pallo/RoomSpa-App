@@ -11,7 +11,7 @@ const PhoneVerification = () => {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { userRole } = useUserRole();
-  const { isOnboardingDone, userData, setUserData, verifyUserEmail } = useAuth();
+  const { verifyUserEmail } = useAuth();
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [timer, setTimer] = useState(30);
@@ -22,10 +22,9 @@ const PhoneVerification = () => {
   
   // Get parameters from route
   const identifier = params.identifier as string;
-  const method = params.method as 'email' | 'sms';
+  const method = params.method as 'email' | 'phone';
   const isReset = params.isReset === 'true';
 
-  // Determine verification title based on whether it's a password reset
   const verificationTitle = isReset ? 'Password Reset' : 'Account Verification';
 
   useEffect(() => {
@@ -87,7 +86,7 @@ const PhoneVerification = () => {
       
       try {
         if (isReset) {
-
+          // Password reset flow (unchanged)
           const result = await verifyResetCode({
             identifier: identifier,
             verification_token: otpString
@@ -108,6 +107,7 @@ const PhoneVerification = () => {
             Alert.alert("Verification Failed", result.message || "Invalid code. Please try again.");
           }
         } else {
+          // Signup verification flow
           const result = await verifyUserEmail({
             identifier: identifier,
             verification_token: otpString
@@ -116,12 +116,14 @@ const PhoneVerification = () => {
           if (result.success) {
             await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
             
-            if (userRole === 'Customer') {
-              router.push('/(auth)/customer_onboarding');
-            } else if (userRole === 'Therapist') {
-              router.push('/(auth)/therapist_onboarding');
+            // Get the current user role from auth context
+            const role = userRole?.toLowerCase() || '';
+            
+            // Route based on lowercase role value 
+            if (role === 'therapist') {
+              router.replace('/(auth)/therapist_onboarding');
             } else {
-              router.push('/(home)/home');
+              router.replace('/(auth)/customer_onboarding');
             }
           } else {
             await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -149,14 +151,18 @@ const PhoneVerification = () => {
         let response;
         
         if (isReset) {
-
           response = await requestPasswordReset({
             identifier: identifier
           });
         } else {
+          let formattedIdentifier = identifier;
+          
+          if (method === 'phone' && identifier.startsWith('+')) {
+            formattedIdentifier = identifier.substring(1);
+          }
 
           response = await resendVerificationCode({
-            identifier: identifier,
+            identifier: formattedIdentifier,
             method: method
           });
         }

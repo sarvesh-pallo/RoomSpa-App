@@ -5,6 +5,15 @@ import { useRouter } from 'expo-router';
 const WelcomeScreen = () => {
   const router = useRouter();
 
+
+  const handleNavigationWithRoleSelection = (nextScreen: string) => {
+
+    router.push({
+      pathname: '/(auth)/login_selection',
+      params: { nextScreen }
+    });
+  };
+
   return (
     <View className="flex-1 bg-white">
       <Image
@@ -26,7 +35,7 @@ const WelcomeScreen = () => {
         <View className="w-full">
           <TouchableOpacity 
             className="w-full bg-primary rounded-lg py-4 mb-4"
-            onPress={() => router.replace('/(auth)/signup')}
+            onPress={() => handleNavigationWithRoleSelection('signup')}
           >
             <Text className="text-white text-center text-lg font-semibold">
               Create an account
@@ -35,7 +44,7 @@ const WelcomeScreen = () => {
 
           <TouchableOpacity 
             className="w-full border border-primary rounded-lg py-4"
-            onPress={() => router.push('/(auth)/login')}
+            onPress={() => handleNavigationWithRoleSelection('login')}
           >
             <Text className="text-primary text-center text-lg font-semibold">
               Log In

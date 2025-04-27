@@ -335,10 +335,10 @@ const CustomerOnboarding = () => {
         }
     };
     
-    // Helper to open device settings
+
     const openSettings = () => {
-        // This would typically open the device settings
-        // Platform specific code is needed, but Expo doesn't provide a direct API for this
+       
+        
         Alert.alert(
             'Open Settings',
             'Please go to your device settings and enable permissions for the app.',
@@ -346,12 +346,12 @@ const CustomerOnboarding = () => {
         );
     };
 
-    // Handle profile image pick button press
+
     const handleProfileImagePick = () => {
         setShowImagePickerOptions(true);
     };
 
-    // Form validation
+
     const validateForm = () => {
         let isValid = true;
         const newErrors = { ...errors };
@@ -390,7 +390,7 @@ const CustomerOnboarding = () => {
 
     const handleSave = () => {
         if (validateForm()) {
-            // Update user data in the global context
+
             setUserData({
                 name: formData.fullName,
                 email: formData.email,
@@ -405,10 +405,10 @@ const CustomerOnboarding = () => {
                 }
             });
             
-            // Mark onboarding as complete
+
             setOnboardingDone(true);
             
-            // Redirect to home page with flag to show congratulations modal
+
             router.replace({
                 pathname: '/(home)/home',
                 params: { showCongrats: 'true' }
@@ -419,7 +419,7 @@ const CustomerOnboarding = () => {
 
     return (
         <ScrollView className="flex-1 bg-white px-4">
-            {/* Header */}
+
             <TouchableOpacity
                 onPress={() => router.back()}
                 className="flex-row items-center gap-1 mt-12"
@@ -428,10 +428,10 @@ const CustomerOnboarding = () => {
                 <Text className="text-base font-semibold">Back</Text>
             </TouchableOpacity>
 
-            {/* Title */}
+
             <Text className="text-2xl font-bold mt-6 text-center">Profile</Text>
 
-            {/* Profile Image */}
+
             <View className="items-center mt-10 mb-8">
                 <View className="relative">
                     {profileImage ? (
@@ -457,9 +457,9 @@ const CustomerOnboarding = () => {
                 </View>
             </View>
 
-            {/* Form Fields with spacing between them */}
+
             <View className="flex flex-col gap-5">
-                {/* Full Name */}
+
                 <View>
                     <TextInput
                         placeholder="Full Name"
@@ -471,7 +471,7 @@ const CustomerOnboarding = () => {
                     {errors.fullName ? <Text className="text-red-500 text-sm mt-1">{errors.fullName}</Text> : null}
                 </View>
 
-                {/* Phone Number */}
+
                 <View>
                     <View className="flex-row items-center border border-gray-200 bg-gray-50 rounded-lg">
                         <TouchableOpacity 
@@ -497,7 +497,7 @@ const CustomerOnboarding = () => {
                     </View>
                 </View>
 
-                {/* Email */}
+
                 <TextInput
                     placeholder="Email"
                     value={formData.email}
@@ -505,7 +505,7 @@ const CustomerOnboarding = () => {
                     className="border border-gray-200 rounded-lg p-4 bg-gray-50 text-gray-500"
                 />
 
-                {/* Street */}
+
                 <View>
                     <TextInput
                         placeholder="Street"
@@ -517,7 +517,7 @@ const CustomerOnboarding = () => {
                     {errors.street ? <Text className="text-red-500 text-sm mt-1">{errors.street}</Text> : null}
                 </View>
 
-                {/* State */}
+
                 <View>
                     <TouchableOpacity 
                         className={`border ${errors.city ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 flex-row justify-between items-center`}
@@ -531,7 +531,7 @@ const CustomerOnboarding = () => {
                     {errors.city ? <Text className="text-red-500 text-sm mt-1">{errors.city}</Text> : null}
                 </View>
 
-                {/* District */}
+
                 <View>
                     <TouchableOpacity 
                         className={`border ${errors.district ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 flex-row justify-between items-center`}
@@ -546,7 +546,7 @@ const CustomerOnboarding = () => {
                 </View>
             </View>
 
-            {/* Action Buttons */}
+
             <View className="flex-row justify-between mt-10 mb-10">
                 <TouchableOpacity
                     onPress={() => router.back()}
@@ -567,7 +567,7 @@ const CustomerOnboarding = () => {
                 </TouchableOpacity>
             </View>
 
-            {/* Image Picker Options Modal */}
+
             <Modal
                 visible={showImagePickerOptions}
                 transparent={true}
@@ -619,7 +619,7 @@ const CustomerOnboarding = () => {
                 </View>
             </Modal>
 
-            {/* City Selection Modal */}
+
             <Modal
                 visible={showCityModal}
                 transparent={true}
@@ -660,7 +660,7 @@ const CustomerOnboarding = () => {
                 </View>
             </Modal>
 
-            {/* District Selection Modal */}
+
             <Modal
                 visible={showDistrictModal}
                 transparent={true}
@@ -704,7 +704,7 @@ const CustomerOnboarding = () => {
                 </View>
             </Modal>
 
-            {/* Congratulations Modal */}
+
             <Modal
                 visible={showCongratulationsModal}
                 transparent={true}
@@ -728,7 +728,7 @@ const CustomerOnboarding = () => {
                 </View>
             </Modal>
 
-            {/* Loading overlay */}
+
             {loading && (
                 <View className="absolute inset-0 flex items-center justify-center bg-black/30 z-50">
                     <View className="bg-white p-4 rounded-lg">

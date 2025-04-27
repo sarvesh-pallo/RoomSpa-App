@@ -14,7 +14,7 @@ const VerificationEmailOrPhone = () => {
       return;
     }
 
-    // Navigate to the method selection screen
+
     router.push({
       pathname: '/(auth)/verification_method_selection',
       params: { identifier }
@@ -23,7 +23,7 @@ const VerificationEmailOrPhone = () => {
 
   return (
     <ScrollView className="flex-1 bg-white px-4">
-      {/* Header */}
+
       <TouchableOpacity onPress={() => router.back()} className="flex-row items-center gap-1 mt-12">
         <Ionicons name="chevron-back" size={18} color="black" />
         <Text className="text-base font-semibold">Back</Text>
@@ -31,7 +31,7 @@ const VerificationEmailOrPhone = () => {
       
       <Text className="text-2xl font-bold mt-10">Verification email or phone number</Text>
 
-      {/* Input Field */}
+
       <View className="mt-8">
         <TextInput
           className="border border-gray-300 rounded-lg py-4 px-3 bg-gray-50"
@@ -46,10 +46,10 @@ const VerificationEmailOrPhone = () => {
         />
       </View>
 
-      {/* Error message */}
+
       {error ? <Text className="text-red-500 mt-3">{error}</Text> : null}
 
-      {/* Continue Button */}
+
       <TouchableOpacity
         className="mt-8 bg-primary rounded-lg py-4 items-center"
         onPress={handleContinue}

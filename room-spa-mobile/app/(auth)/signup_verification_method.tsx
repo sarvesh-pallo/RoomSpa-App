@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { requestVerification } from '../../services/authService';
 import { useAuth } from '../../context/authContext';
 
 const SignupVerificationMethod = () => {
@@ -11,20 +10,17 @@ const SignupVerificationMethod = () => {
   const { email, phone, registrationData: registrationDataParam } = params;
   const { register } = useAuth();
 
-
   const parsedRegistrationData = registrationDataParam ? JSON.parse(registrationDataParam as string) : null;
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const [selectedMethod, setSelectedMethod] = useState<'sms' | 'email' | null>(null);
-
+  const [selectedMethod, setSelectedMethod] = useState<'phone' | 'email' | null>(null);
 
   const maskedPhone = phone 
     ? `***** ***${(phone as string)?.slice(-2)}`
     : null;
   
-
-    const maskedEmail = email 
+  const maskedEmail = email 
     ? `**** **** **** ${(email as string)?.split('@')[1]}`
     : null;
 
@@ -41,39 +37,33 @@ const SignupVerificationMethod = () => {
 
     setIsLoading(true);
     try {
+      // Add verification_method to the registration data
+      const registrationDataWithMethod = {
+        ...parsedRegistrationData,
+        verification_method: selectedMethod
+      };
 
-      const registerResult = await register(parsedRegistrationData);
+      const registerResult = await register(registrationDataWithMethod);
       
       if (registerResult.success) {
-
+        // Registration was successful, now navigate to verification screen
         const identifier = selectedMethod === 'email' ? email : phone;
         
-
-        const response = await requestVerification({
-          identifier: identifier as string,
-          method: selectedMethod
+        // Navigate directly to phone_verification - no separate verification request needed
+        router.push({
+          pathname: '/(auth)/phone_verification',
+          params: { 
+            identifier: identifier as string,
+            method: selectedMethod,
+            isReset: 'false'
+          }
         });
-
-        if (response.success) {
-
-          router.push({
-            pathname: '/(auth)/phone_verification',
-            params: { 
-              identifier: identifier as string,
-              method: selectedMethod,
-              isReset: 'false'
-            }
-          });
-        } else {
-          setError(response.message || 'Failed to send verification code.');
-        }
       } else {
-
         setError(registerResult.message || 'Registration failed. Please try again.');
         Alert.alert("Registration Failed", registerResult.message || "Something went wrong. Please try again.");
       }
     } catch (error: any) {
-      console.error('Error in registration/verification process:', error);
+      console.error('Error in registration process:', error);
       setError('An error occurred. Please try again.');
       Alert.alert("Error", "Failed to complete the registration process. Please try again later.");
     } finally {
@@ -101,9 +91,9 @@ const SignupVerificationMethod = () => {
             {phone && (
               <TouchableOpacity 
                 className={`border mt-6 p-4 rounded-lg flex-row items-center ${
-                  selectedMethod === 'sms' ? 'border-primary bg-primary/10' : 'border-primary-2 bg-primary-2/20'
+                  selectedMethod === 'phone' ? 'border-primary bg-primary/10' : 'border-primary-2 bg-primary-2/20'
                 }`}
-                onPress={() => setSelectedMethod('sms')}
+                onPress={() => setSelectedMethod('phone')}
               >
                 <View className="w-12 h-12 bg-purple-100 rounded-full items-center justify-center mr-4">
                   <Ionicons name="chatbox" size={24} color="#9E39BF" />
@@ -133,14 +123,11 @@ const SignupVerificationMethod = () => {
             )}
           </View>
 
-
           {error ? <Text className="text-red-500 mt-3">{error}</Text> : null}
           
-
           <View style={{ minHeight: 300 }}></View>
         </ScrollView>
       </View>
-
 
       <View className="pb-8 pt-4 bg-white">
         <TouchableOpacity

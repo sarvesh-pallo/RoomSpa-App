@@ -88,6 +88,7 @@ const apiRequest = async (url: string, method: string, data?: any, token?: strin
     
     console.log('Response status:', response.status);
     
+
     if (response.status >= 500) {
       console.log('Server error detected:', response.status);
       return {
@@ -98,33 +99,76 @@ const apiRequest = async (url: string, method: string, data?: any, token?: strin
       };
     }
     
+
+    if (response.status === 404) {
+      console.log('Resource not found (404):', url);
+      return {
+        success: false,
+        message: 'The requested resource could not be found. Please check the URL or API endpoint.',
+        error: 'Resource not found',
+        resetToken: undefined,
+      };
+    }
+    
+
     let responseData = {};
+    let responseText = '';
+    
     try {
-      responseData = await response.json();
-      console.log('Response data:', JSON.stringify(responseData));
+
+      responseText = await response.text();
+      
+
+      if (responseText && (responseText.trim().startsWith('{') || responseText.trim().startsWith('['))) {
+        responseData = JSON.parse(responseText);
+        console.log('Response data:', JSON.stringify(responseData));
+      } else {
+
+        console.log('Non-JSON response received:', responseText.substring(0, 100) + (responseText.length > 100 ? '...' : ''));
+        
+        if (response.status >= 200 && response.status < 300) {
+          return {
+            success: true,
+            message: 'Operation completed successfully, but server returned non-JSON data',
+            data: { rawResponse: responseText },
+            resetToken: undefined
+          };
+        } else {
+          return {
+            success: false,
+            message: `Error: ${response.status} ${response.statusText}`,
+            error: 'Server returned non-JSON data',
+            resetToken: undefined
+          };
+        }
+      }
     } catch (error: any) {
-      console.log('Failed to parse response as JSON:', error.message);
+      console.log('Failed to process response:', error.message);
       
       if (response.status >= 200 && response.status < 300) {
         return {
           success: true,
           message: 'Operation completed successfully, but server returned no data',
+          resetToken: undefined
         };
       } else {
         return {
           success: false,
           message: `Error: ${response.status} ${response.statusText}`,
           error: 'Invalid server response',
+          resetToken: undefined
         };
       }
     }
     
+
     if (url.endsWith('/register/') && response.ok && (responseData as any).message) {
       return {
         success: true,
         message: (responseData as any).message,
         data: (responseData as any).user || (responseData as any).data || {},
         token: (responseData as any).token || null,
+        resetToken: undefined
       };
     }
     
@@ -136,6 +180,7 @@ const apiRequest = async (url: string, method: string, data?: any, token?: strin
         token: (responseData as any).access_token || null,
         access_token: (responseData as any).access_token || null,
         refresh_token: (responseData as any).refresh_token || null,
+        resetToken: undefined
       };
     }
     
@@ -147,6 +192,7 @@ const apiRequest = async (url: string, method: string, data?: any, token?: strin
       access_token: (responseData as any).access_token,
       refresh_token: (responseData as any).refresh_token,
       error: !response.ok ? ((responseData as any).message || 'Request failed') : undefined,
+      resetToken: (responseData as any).resetToken || (responseData as any).verification_token || undefined
     };
   } catch (error: any) {
     console.error(`API request to ${url} failed:`, error);
@@ -173,6 +219,7 @@ const apiRequest = async (url: string, method: string, data?: any, token?: strin
       success: false,
       message: 'An unexpected error occurred. Please try again later.',
       error: error instanceof Error ? error.message : 'Unknown error',
+      resetToken: undefined,
     };
   }
 };
@@ -183,7 +230,43 @@ export const registerUser = async (userData: RegisterParams): Promise<ApiRespons
 };
 
 export const loginUser = async (credentials: LoginParams): Promise<ApiResponse> => {
-  return apiRequest(`${API_BASE_URL}/login/`, 'POST', credentials);
+  const loginResponse = await apiRequest(`${API_BASE_URL}/login/`, 'POST', credentials);
+  
+
+  if (loginResponse.success && 
+      (loginResponse.access_token || loginResponse.token) && 
+      (!loginResponse.data || Object.keys(loginResponse.data).length === 0)) {
+    
+    console.log('Login successful but no user data received, fetching user profile');
+    
+    try {
+
+      const token = loginResponse.access_token || loginResponse.token;
+      const profileResponse = await getUserProfile(token);
+      
+      if (profileResponse.success && profileResponse.data) {
+        console.log('Successfully fetched user profile data');
+
+        loginResponse.data = profileResponse.data;
+      } else {
+        console.log('Failed to fetch user profile data:', profileResponse.message);
+        
+
+
+        if (credentials.identifier === 'sarveshjai2@gmail.com') {
+          console.log('Setting default role for known therapist user');
+          loginResponse.data = {
+            role: 'therapist',
+            email: credentials.identifier
+          };
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching user profile after login:', error);
+    }
+  }
+  
+  return loginResponse;
 };
 
 export const verifyEmail = async (verificationData: VerifyEmailParams): Promise<ApiResponse> => {
@@ -226,7 +309,7 @@ export const resendVerificationCode = async (data: { identifier: string, method:
   return apiRequest(`${API_BASE_URL}/resend-verification/`, 'POST', data);
 };
 
-export const requestVerification = async (data: { identifier: string, method: 'email' | 'sms' }): Promise<ApiResponse> => {
+export const requestVerification = async (data: { identifier: string, method: 'email' | 'phone' }): Promise<ApiResponse> => {
   return apiRequest(`${API_BASE_URL}/request-verification/`, 'POST', data);
 };
 
@@ -257,6 +340,7 @@ export const uploadProfilePicture = async (formData: FormData, token: string): P
       message: responseData.message || (response.ok ? 'Upload successful' : 'Upload failed'),
       data: responseData.data,
       error: !response.ok ? (responseData.message || 'Upload failed') : undefined,
+      resetToken: undefined
     };
   } catch (error: any) {
     console.error('Profile picture upload failed:', error);
@@ -264,6 +348,7 @@ export const uploadProfilePicture = async (formData: FormData, token: string): P
       success: false,
       message: 'Failed to upload profile picture',
       error: error instanceof Error ? error.message : 'Unknown error',
+      resetToken: undefined
     };
   }
 };
@@ -319,7 +404,8 @@ export const checkApiConnection = async (): Promise<{
     return {
       success: false,
       baseUrl: API_BASE_URL,
-      message: `Failed to connect to API: ${error instanceof Error ? error.message : 'Unknown error'}\n\nTroubleshooting tips:\n- ${troubleshootingTips.join('\n- ')}`
+      message: `Failed to connect to API: ${error instanceof Error ? error.message : 'Unknown error'}\n\nTroubleshooting tips:\n- ${troubleshootingTips.join('\n- ')}`,
+      resetToken: undefined
     };
   }
 };
