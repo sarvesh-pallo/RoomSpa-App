@@ -1,108 +1,61 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Image, ActivityIndicator, Alert } from 'react-native';
 import { useRouter, Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/authContext';
 
 const Login = () => {
   const router = useRouter();
-  const { login, isOnboardingDone, userRole } = useAuth();
-  
-  const [formData, setFormData] = useState({
-    emailOrPhone: '',
-    password: '',
-  });
-  const [errors, setErrors] = useState({
-    emailOrPhone: '',
-    password: '',
-  });
+  const { login, userRole } = useAuth();
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-
-  const validateForm = () => {
-    let isValid = true;
-    const newErrors = { ...errors };
-
-    if (!formData.emailOrPhone.trim()) {
-      newErrors.emailOrPhone = 'Email or phone number is required';
-      isValid = false;
-    } else {
-      newErrors.emailOrPhone = '';
-    }
-
-    if (!formData.password) {
-      newErrors.password = 'Password is required';
-      isValid = false;
-    } else if (formData.password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters';
-      isValid = false;
-    } else {
-      newErrors.password = '';
-    }
-
-    setErrors(newErrors);
-    return isValid;
-  };
-
+  const [loading, setLoading] = useState(false);
   const handleLogin = async () => {
-    if (validateForm()) {
-      setIsLoading(true);
-      try {
-        const result = await login({
-          identifier: formData.emailOrPhone,
-          password: formData.password,
-        });
+    if (!identifier.trim() || !password.trim()) {
+      Alert.alert('Error', 'Please enter both email/phone and password');
+      return;
+    }
 
-        if (result.success) {
+    if (!userRole) {
+      Alert.alert('Error', 'Please select your role before logging in.');
+      router.replace('/(auth)/welcome_screen');
+      return;
+    }
 
-          console.log('User role after login:', userRole);
-          
+    setLoading(true);
+    try {
+      const response = await login({
+        identifier: identifier.trim(),
+        password: password.trim()
+      });      if (response.success) {
 
-          if (!userRole) {
-            console.log('No user role found, redirecting to role selection');
-            router.replace('/(auth)/login_selection');
-            return;
-          }
-          
-
-          if (!isOnboardingDone) {
-
-            const role = userRole?.toLowerCase() || '';
-            if (role === 'therapist') {
-              router.replace('/(auth)/therapist_onboarding');
-            } else if (role === 'customer') {
-              router.replace('/(auth)/customer_onboarding');
-            } else {
-
-              console.log('Unexpected role format, redirecting to role selection');
-              router.replace('/(auth)/login_selection');
-            }
+        if (response.needsOnboarding) {
+          if (userRole.toLowerCase() === 'customer') {
+            router.replace('/(auth)/customer_onboarding');
           } else {
-
-            if (userRole?.toLowerCase() === 'therapist') {
-              router.replace('/(home)/therapist_home');
-            } else {
-              router.replace('/(home)/home');
-            }
+            router.replace('/(auth)/therapist_onboarding');
           }
         } else {
-          Alert.alert('Login Failed', result.message || 'Invalid credentials. Please try again.');
+
+          const route = userRole.toLowerCase() === 'customer' 
+            ? '/(home)/home'
+            : '/therapist_home';
+          router.replace(route);
         }
-      } catch (error) {
-        console.error('Login error:', error);
-        Alert.alert(
-          'Error', 
-          'An unexpected error occurred. Please check your internet connection and try again.'
-        );
-      } finally {
-        setIsLoading(false);
+      } else {
+        Alert.alert('Error', response.message || 'Login failed');
       }
+    } catch (error) {
+      console.error('Login error:', error);
+      Alert.alert('Error', 'An unexpected error occurred');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <ScrollView className="flex-1 bg-white px-4">
+    <View className="flex-1 bg-white px-4">
       <TouchableOpacity onPress={() => router.push("/(auth)/welcome_screen")} className="flex-row items-center gap-1 mt-12">
         <Ionicons name="chevron-back" size={18} color="black" />
         <Text className="text-base font-semibold">Back</Text>
@@ -113,24 +66,23 @@ const Login = () => {
         <View>
           <TextInput
             placeholder="Email or phone number"
-            value={formData.emailOrPhone}
-            onChangeText={(text) => setFormData({ ...formData, emailOrPhone: text })}
-            className={`border ${errors.emailOrPhone ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 font-sans`}
+            value={identifier}
+            onChangeText={(text) => setIdentifier(text)}
+            className="border border-gray-200 rounded-lg p-4 bg-gray-50 font-sans"
             placeholderTextColor="#9CA3AF"
             keyboardType="email-address"
             autoCapitalize="none"
           />
-          {errors.emailOrPhone ? <Text className="text-red-500 text-sm mt-1">{errors.emailOrPhone}</Text> : null}
         </View>
 
         <View>
           <View className="relative">
             <TextInput
               placeholder="Password"
-              value={formData.password}
-              onChangeText={(text) => setFormData({ ...formData, password: text })}
+              value={password}
+              onChangeText={(text) => setPassword(text)}
               secureTextEntry={!showPassword}
-              className={`border ${errors.password ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 font-sans pr-12`}
+              className="border border-gray-200 rounded-lg p-4 bg-gray-50 font-sans pr-12"
               placeholderTextColor="#9CA3AF"
             />
             <TouchableOpacity 
@@ -144,34 +96,15 @@ const Login = () => {
               />
             </TouchableOpacity>
           </View>
-          {errors.password ? <Text className="text-red-500 text-sm mt-1">{errors.password}</Text> : null}
-        </View>
-
-        <View className="flex-row justify-between items-center">
-          <TouchableOpacity 
-            onPress={() => setRememberMe(!rememberMe)}
-            className="flex-row items-center"
-          >
-            <Ionicons 
-              name={rememberMe ? "checkmark-circle" : "checkmark-circle-outline"} 
-              size={20} 
-              color={rememberMe ? "#9333EA" : "gray"}
-            />
-            <Text className="text-gray-600 ml-2 font-sans">Remember me</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity onPress={() => router.push("/(auth)/forgot_password")}>
-            <Text className="text-primary font-medium">Forgot Password?</Text>
-          </TouchableOpacity>
         </View>
       </View>
 
       <TouchableOpacity 
         onPress={handleLogin}
-        disabled={isLoading}
+        disabled={loading}
         className="bg-primary rounded-lg py-4 mt-8"
       >
-        {isLoading ? (
+        {loading ? (
           <ActivityIndicator size="small" color="white" />
         ) : (
           <Text className="text-white text-center text-lg font-medium">
@@ -215,7 +148,7 @@ const Login = () => {
           </TouchableOpacity>
         </Link>
       </View>
-    </ScrollView>
+    </View>
   );
 };
 

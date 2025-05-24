@@ -31,7 +31,11 @@ const TherapistServices = ({ initialServices, onServicesUpdated }: TherapistServ
   const [servicesPricing, setServicesPricing] = useState<TherapistServicePricing>(initialServices || {});
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
 
+<<<<<<< HEAD
   // Fetch current services if initialServices is not provided
+=======
+
+>>>>>>> cb58f6e (latest)
   useEffect(() => {
     if (!initialServices) {
       fetchServices();
@@ -60,15 +64,25 @@ const TherapistServices = ({ initialServices, onServicesUpdated }: TherapistServ
   const toggleService = (serviceId: string) => {
     setSelectedServices(prev => {
       if (prev.includes(serviceId)) {
+<<<<<<< HEAD
         // Remove service
         const updatedServices = prev.filter(id => id !== serviceId);
         // Also remove from pricing
+=======
+
+        const updatedServices = prev.filter(id => id !== serviceId);
+
+>>>>>>> cb58f6e (latest)
         const updatedPricing = { ...servicesPricing };
         delete updatedPricing[serviceId];
         setServicesPricing(updatedPricing);
         return updatedServices;
       } else {
+<<<<<<< HEAD
         // Add service with default price of 0
+=======
+
+>>>>>>> cb58f6e (latest)
         const updatedPricing = { 
           ...servicesPricing, 
           [serviceId]: servicesPricing[serviceId] || 0 
@@ -90,7 +104,11 @@ const TherapistServices = ({ initialServices, onServicesUpdated }: TherapistServ
   const handleSaveServices = async () => {
     try {
       setLoading(true);
+<<<<<<< HEAD
       // Filter out services that are not selected
+=======
+
+>>>>>>> cb58f6e (latest)
       const finalServices: TherapistServicePricing = {};
       selectedServices.forEach(serviceId => {
         finalServices[serviceId] = servicesPricing[serviceId] || 0;
@@ -99,12 +117,20 @@ const TherapistServices = ({ initialServices, onServicesUpdated }: TherapistServ
       const response = await updateTherapistServices(finalServices);
       
       if (response.success) {
+<<<<<<< HEAD
         // Update local state if successful
+=======
+
+>>>>>>> cb58f6e (latest)
         if (onServicesUpdated) {
           onServicesUpdated(finalServices);
         }
         
+<<<<<<< HEAD
         // Update context if needed
+=======
+
+>>>>>>> cb58f6e (latest)
         if (userData?.therapistData) {
           setUserData({
             ...userData,

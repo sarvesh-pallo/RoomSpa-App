@@ -1,0 +1,231 @@
+import React, { useState, useEffect } from 'react';
+import { View, Text, TouchableOpacity, Image, StyleSheet, Dimensions } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+
+const { width, height } = Dimensions.get('window');
+
+export default function TherapistTracking() {
+  const router = useRouter();
+  const params = useLocalSearchParams();
+  const { therapistName = "Shofie Sen" } = params;
+  const [remainingTime, setRemainingTime] = useState('3:35');
+
+  const therapistLocation = {
+    latitude: 13.756331,
+    longitude: 100.501762,
+  };
+
+  const userLocation = {
+    latitude: 13.751331,
+    longitude: 100.492762,
+  };
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const [minutes, seconds] = remainingTime.split(':').map(Number);
+      let newSeconds = seconds - 1;
+      let newMinutes = minutes;
+
+      if (newSeconds < 0) {
+        newSeconds = 59;
+        newMinutes -= 1;
+      }
+
+      if (newMinutes < 0) {
+        clearInterval(timer);
+        return;
+      }
+
+      setRemainingTime(`${newMinutes}:${newSeconds.toString().padStart(2, '0')}`);
+    }, 60000);
+
+    return () => clearInterval(timer);
+  }, [remainingTime]);
+
+  const handleCancel = () => {
+    router.replace('/cancel_therapist');
+  };
+
+  const handleChat = () => {
+
+  };
+
+
+  const TherapistMarkerIcon = () => (
+    <View style={styles.markerContainer}>
+      <View style={styles.therapistMarker}>
+
+        <View style={{ width: 12, height: 12, backgroundColor: 'white', borderRadius: 6 }} />
+      </View>
+    </View>
+  );
+
+  const UserMarkerIcon = () => (
+    <View style={styles.markerContainer}>
+      <View style={styles.userMarker}>
+
+        <View style={{ width: 12, height: 12, backgroundColor: 'white', borderRadius: 6 }} />
+      </View>
+    </View>
+  );
+
+  return (
+    <View className="flex-1">
+      <StatusBar style="dark" />
+
+      <View style={styles.mapContainer}>
+        <MapView
+          provider={PROVIDER_GOOGLE}
+          style={styles.map}
+          initialRegion={{
+            latitude: (therapistLocation.latitude + userLocation.latitude) / 2,
+            longitude: (therapistLocation.longitude + userLocation.longitude) / 2,
+            latitudeDelta: 0.02,
+            longitudeDelta: 0.02
+          }}
+        >
+          <Marker coordinate={therapistLocation}>
+            <TherapistMarkerIcon />
+          </Marker>
+          <Marker coordinate={userLocation}>
+            <UserMarkerIcon />
+          </Marker>
+          <Polyline
+            coordinates={[therapistLocation, userLocation]}
+            strokeWidth={4}
+            strokeColor="#9E39BF"
+          />
+        </MapView>
+      </View>
+
+      <TouchableOpacity
+        className="absolute top-12 left-4 bg-white p-2 rounded-full shadow-md"
+        onPress={() => router.back()}
+      >
+        <Ionicons name="chevron-back" size={24} color="#333" />
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        className="absolute top-12 right-4 bg-white p-2 rounded-full shadow-md"
+      >
+        <Ionicons name="notifications" size={24} color="#333" />
+      </TouchableOpacity>
+
+      <View className="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-lg">
+        <View className="w-16 h-1 bg-gray-300 rounded-full self-center my-3" />
+
+        <View className="px-4 pb-6">
+          <Text className="text-center text-lg font-medium mb-4">
+            Your Therapist is coming in {remainingTime}
+          </Text>
+
+          <View className="flex-row items-center pb-4 border-b border-gray-200">
+            <Image
+              source={require('../../assets/images/therapist/profile-img.png')}
+              className="w-12 h-12 rounded-lg"
+            />
+            <View className="ml-3 flex-1">
+              <Text className="font-medium">{therapistName}</Text>
+              <View className="flex-row items-center">
+                <Ionicons name="location-outline" size={14} color="#666" />
+                <Text className="text-gray-500 text-xs ml-1">West Minister Business Road, Thailand</Text>
+              </View>
+              <View className="flex-row items-center">
+                <Ionicons name="star" size={14} color="#FFD700" />
+                <Text className="text-gray-500 text-xs ml-1">4.9 (31 reviews)</Text>
+              </View>
+            </View>
+          </View>
+
+          <View className="my-3">
+            <View className='flex-row justify-between items-center'>
+              <Text className="text-gray-700 mb-2">Payment method</Text>
+              <Text className="font-bold text-lg">THB 220.00</Text>
+            </View>
+            <View className="flex-row justify-between items-center py-3 w-full">
+              <View className="flex-row items-center bg-[#FDF6FF] border border-primary p-2 rounded-lg w-full">
+                <View className="w-12 h-12 rounded items-center justify-center mr-2">
+                  <Image
+                    source={require('../../assets/images/payment/Visa.png')}
+                    style={{ width: 30, height: 20 }}
+                    resizeMode="contain"
+                  />
+                </View>
+                <View className='flex-1 flex-col text-left'>
+                <Text className="text-gray-600 text-sm">**** **** **** 8970</Text>
+                <Text className="text-gray-400 text-xs ml-2">Expires: 12/26</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          <View className="flex-row justify-between mt-2">
+
+            <View className='flex-row gap-2'>
+
+              <TouchableOpacity
+                className="w-12 h-12 border border-primary rounded-full flex-row justify-center items-center"
+                onPress={handleChat}
+              >
+                <Ionicons name="call-outline" size={20} color="#9E39BF" />
+
+              </TouchableOpacity>
+              <TouchableOpacity
+                className="w-12 h-12 border border-primary rounded-full flex-row justify-center items-center"
+                onPress={handleChat}
+              >
+                <Ionicons name="chatbubble-ellipses-outline" size={20} color="#9E39BF" />
+
+              </TouchableOpacity>
+            </View>
+
+            <TouchableOpacity
+              className="w-[48%] h-12 bg-primary rounded-md flex-row justify-center items-center"
+              onPress={handleCancel}
+            >
+              <Text className="text-white font-medium">Cancel Therapist</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  mapContainer: {
+    width,
+    height,
+  },
+  map: {
+    width: '100%',
+    height: '100%',
+  },
+  markerContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  therapistMarker: {
+    backgroundColor: '#9E39BF',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'white',
+  },
+  userMarker: {
+    backgroundColor: '#9E39BF',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'white',
+  },
+});

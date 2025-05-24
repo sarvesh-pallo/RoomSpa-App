@@ -32,7 +32,11 @@ const TherapistProfilePictures = ({
   
   const [loading, setLoading] = useState(false);
 
+<<<<<<< HEAD
   // Handle image selection
+=======
+
+>>>>>>> cb58f6e (latest)
   const handleImagePicker = async (field: 'profilePicture' | 'certificate' | 'nationalId' | number) => {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -59,7 +63,11 @@ const TherapistProfilePictures = ({
         } else if (field === 'nationalId') {
           setPicturesData(prev => ({ ...prev, nationalId: selectedImage }));
         } else if (typeof field === 'number') {
+<<<<<<< HEAD
           // For additional pictures
+=======
+
+>>>>>>> cb58f6e (latest)
           const updatedPictures = [...picturesData.additionalPictures];
           updatedPictures[field] = selectedImage;
           setPicturesData(prev => ({ ...prev, additionalPictures: updatedPictures }));
@@ -75,7 +83,11 @@ const TherapistProfilePictures = ({
     try {
       setLoading(true);
       
+<<<<<<< HEAD
       // Filter out null values from additionalPictures
+=======
+
+>>>>>>> cb58f6e (latest)
       const validAdditionalPictures = picturesData.additionalPictures.filter(
         (pic): pic is string => pic !== null
       );
@@ -92,7 +104,11 @@ const TherapistProfilePictures = ({
           onPicturesUpdated(picturesData);
         }
         
+<<<<<<< HEAD
         // Update userData context if it exists
+=======
+
+>>>>>>> cb58f6e (latest)
         if (userData?.therapistData) {
           setUserData({
             ...userData,

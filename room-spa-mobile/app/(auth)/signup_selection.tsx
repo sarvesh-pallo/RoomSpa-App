@@ -4,13 +4,17 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useUserRole } from './_layout';
 import { useAuth } from '../../context/authContext';
 
-const LoginSelectionScreen = () => {
+const SignupSelectionScreen = () => {
   const router = useRouter();
+<<<<<<< HEAD:room-spa-mobile/app/(auth)/login_selection.tsx
   const { nextScreen } = useLocalSearchParams();
+=======
+>>>>>>> cb58f6e (latest):room-spa-mobile/app/(auth)/signup_selection.tsx
   const { setUserRole: setLayoutUserRole } = useUserRole();
   const { setUserRole: setAuthUserRole } = useAuth();
 
   const handleRoleSelection = async (role: string) => {
+<<<<<<< HEAD:room-spa-mobile/app/(auth)/login_selection.tsx
     // Set the role in both contexts
     setLayoutUserRole(role);
     await setAuthUserRole(role);
@@ -34,6 +38,14 @@ const LoginSelectionScreen = () => {
       // Default fallback
       router.replace('/(auth)/login');
     }
+=======
+    setLayoutUserRole(role);
+    await setAuthUserRole(role);
+    
+    console.log(`Role selected: ${role}}`);
+     
+    router.replace('/(auth)/welcome_screen');
+>>>>>>> cb58f6e (latest):room-spa-mobile/app/(auth)/signup_selection.tsx
   };
 
   return (
@@ -70,4 +82,4 @@ const LoginSelectionScreen = () => {
   );
 };
 
-export default LoginSelectionScreen;
+export default SignupSelectionScreen;

@@ -10,7 +10,6 @@ import { API_BASE_URL } from '@env';
 import { uploadTherapistPictures } from '../../services/imageUploadService';
 import { updateTherapistLocation, updateTherapistServices, updateBankDetails } from '../../services/therapistService';
 
-
 const servicesList = [
     { id: 'foot', label: 'Foot' },
     { id: 'thai', label: 'Thai' },
@@ -22,14 +21,17 @@ const servicesList = [
     { id: 'hairfan', label: 'Hair fan' },
 ];
 
+const formatCoordinate = (coordinate: number | null): string => {
+    if (coordinate === null) return '';
+    return coordinate.toFixed(6);
+};
+
 const TherapistOnboarding = () => {
     const router = useRouter();
-    const { setOnboardingDone, userData, setUserData, authToken } = useAuth();
-
+    const { setOnboardingDone, userData, setUserData, authToken, logout } = useAuth();
 
     const [currentStep, setCurrentStep] = useState(0);
     const totalSteps = 5;
-
 
     const [locationData, setLocationData] = useState({
         address: '',
@@ -55,10 +57,10 @@ const TherapistOnboarding = () => {
     });
 
     const [selectedServices, setSelectedServices] = useState<string[]>([]);
+    const [servicePrices, setServicePrices] = useState<{ [key: string]: string }>({});
 
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [loading, setLoading] = useState(false);
-
 
     const requestLocationPermission = async () => {
         setIsLocationLoading(true);
@@ -86,7 +88,7 @@ const TherapistOnboarding = () => {
                 longitude: location.coords.longitude
             }));
             
-            // Get address from coordinates
+
             try {
                 const geoCodeResult = await Location.reverseGeocodeAsync({
                     latitude: location.coords.latitude,
@@ -127,7 +129,6 @@ const TherapistOnboarding = () => {
         }
     }, [currentStep]);
 
-
     const handleImagePicker = async (field: 'profilePicture' | 'certificate' | 'nationalId' | number) => {
         try {
             const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -166,13 +167,20 @@ const TherapistOnboarding = () => {
         }
     };
 
-
     const toggleService = (serviceId: string) => {
         setSelectedServices(prev =>
             prev.includes(serviceId)
                 ? prev.filter(id => id !== serviceId)
                 : [...prev, serviceId]
         );
+    };
+
+    const handlePriceChange = (serviceId: string, price: string) => {
+        const numericPrice = price.replace(/[^0-9.]/g, '');
+        setServicePrices(prev => ({
+            ...prev,
+            [serviceId]: numericPrice
+        }));
     };
 
     const handleNextStep = () => {
@@ -205,10 +213,38 @@ const TherapistOnboarding = () => {
         if (currentStep > 0) {
             setCurrentStep(currentStep - 1);
         } else {
-            router.back();
+            showLogoutConfirmation();
         }
     };
 
+    const showLogoutConfirmation = () => {
+        Alert.alert(
+            "Exit Onboarding",
+            "Do you want to log out? You will need to sign in again to complete your profile setup.",
+            [
+                {
+                    text: "Cancel",
+                    style: "cancel"
+                },
+                {
+                    text: "Log Out",
+                    onPress: handleLogout,
+                    style: "destructive"
+                }
+            ]
+        );
+    };    const handleLogout = async () => {
+        setLoading(true);
+        try {
+            await logout();
+            router.replace('/(auth)/signup_selection');
+        } catch (error) {
+            console.error('Logout error:', error);
+            router.replace('/(auth)/signup_selection');
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const handleSubmitApplication = async () => {
         try {
@@ -216,6 +252,7 @@ const TherapistOnboarding = () => {
 
             if (!authToken) {
                 Alert.alert('Error', 'Authentication token is missing. Please log in again.');
+                router.replace('/(auth)/login');
                 return;
             }
 
@@ -223,37 +260,66 @@ const TherapistOnboarding = () => {
             const locationResponse = await updateTherapistLocation({
                 address: locationData.address,
                 service_radius: locationData.serviceRadius,
-                latitude: String(locationData.latitude),
-                longitude: String(locationData.longitude)
+                latitude: formatCoordinate(locationData.latitude),
+                longitude: formatCoordinate(locationData.longitude)
             });
 
             if (!locationResponse.success) {
+                if (locationResponse.error?.toLowerCase().includes('token')) {
+                    Alert.alert('Session Expired', 'Your session has expired. Please log in again.');
+                    await logout();
+                    router.replace('/(auth)/login');
+                    return;
+                }
                 throw new Error(locationResponse.error || 'Failed to submit location data');
             }
 
 
-            const servicesObj = {};
+            const servicesObj: { [key: string]: number } = {};
             selectedServices.forEach(service => {
-                servicesObj[service] = 0; 
-                
+                const price = parseFloat(servicePrices[service] || '0');
+                servicesObj[service] = price;
             });
+
+
+            const missingPrices = selectedServices.filter(service => !servicePrices[service] || parseFloat(servicePrices[service]) === 0);
+            if (missingPrices.length > 0) {
+                const missingServiceNames = missingPrices.map(id => servicesList.find(s => s.id === id)?.label).join(', ');
+                Alert.alert('Missing Prices', `Please set prices for: ${missingServiceNames}`);
+                setCurrentStep(2);
+                return;
+            }
 
 
             const servicesResponse = await updateTherapistServices(servicesObj);
 
             if (!servicesResponse.success) {
+                if (servicesResponse.error?.toLowerCase().includes('token')) {
+                    Alert.alert('Session Expired', 'Your session has expired. Please log in again.');
+                    await logout();
+                    router.replace('/(auth)/login');
+                    return;
+                }
                 throw new Error(servicesResponse.error || 'Failed to submit services data');
             }
 
 
-            const bankDetailsResponse = await updateBankDetails({
-                bank_name: bankData.bankName,
-                account_number: bankData.accountNumber,
-                swift_code: bankData.swiftCode
-            });
+            if (bankData.bankName || bankData.accountNumber || bankData.swiftCode) {
+                const bankDetailsResponse = await updateBankDetails({
+                    bank_name: bankData.bankName,
+                    account_number: bankData.accountNumber,
+                    swift_code: bankData.swiftCode
+                });
 
-            if (!bankDetailsResponse.success) {
-                throw new Error(bankDetailsResponse.error || 'Failed to submit bank details data');
+                if (!bankDetailsResponse.success) {
+                    if (bankDetailsResponse.error?.toLowerCase().includes('token')) {
+                        Alert.alert('Session Expired', 'Your session has expired. Please log in again.');
+                        await logout();
+                        router.replace('/(auth)/login');
+                        return;
+                    }
+                    throw new Error(bankDetailsResponse.error || 'Failed to submit bank details data');
+                }
             }
 
 
@@ -262,40 +328,61 @@ const TherapistOnboarding = () => {
                 picturesData.certificate ||
                 picturesData.nationalId) {
                 
-
-                    const validAdditionalPictures = picturesData.additionalPictures.filter(
+                const validAdditionalPictures = picturesData.additionalPictures.filter(
                     (pic): pic is string => pic !== null
                 );
-                
-                const uploadResponse = await uploadTherapistPictures({
-                    profilePicture: picturesData.profilePicture || undefined,
+                  const uploadResponse = await uploadTherapistPictures({
+                    profile_picture: picturesData.profilePicture || undefined,
                     certificate: picturesData.certificate || undefined, 
-                    nationalId: picturesData.nationalId || undefined,
-                    additionalPictures: validAdditionalPictures.length > 0 ? validAdditionalPictures : undefined
+                    national_id: picturesData.nationalId || undefined,
+                    more_pictures: validAdditionalPictures.length > 0 ? validAdditionalPictures : undefined
                 });
                 
                 if (!uploadResponse.success) {
-                    console.error('Image upload failed:', uploadResponse.error);
-                    Alert.alert('Warning', 'We were able to save your basic information, but there was an issue uploading your pictures. You can try again later from your profile settings.');
+                    if (uploadResponse.error?.toLowerCase().includes('token')) {
+                        Alert.alert('Session Expired', 'Your session has expired. Please log in again.');
+                        await logout();
+                        router.replace('/(auth)/login');
+                        return;
+                    }
+                    
+                    if (uploadResponse.error?.includes('file size')) {
+                        Alert.alert(
+                            'File Size Error',
+                            'One or more images are too large. Please make sure each image is less than 5MB.',
+                            [
+                                {
+                                    text: 'OK',
+                                    onPress: () => setCurrentStep(1)
+                                }
+                            ]
+                        );
+                        return;
+                    }
+                    throw new Error(uploadResponse.error || 'Failed to upload pictures');
                 }
             }
 
 
             setUserData({
-                ...userData,
+                ...userData,                
                 therapistData: {
                     ...locationData,
                     pictures: picturesData,
-                    services: selectedServices,
-                    bankDetails: bankData,
-                    status: 'pending' 
-                    
+                    services: selectedServices.reduce((acc, service) => ({
+                        ...acc,
+                        [service]: parseFloat(servicePrices[service] || '0')
+                    }), {} as Record<string, number>),
+                    bankDetails: {
+                        bank_name: bankData.bankName,
+                        account_number: bankData.accountNumber,
+                        swift_code: bankData.swiftCode
+                    },
+                    status: 'pending'
                 }
             });
 
-
             setOnboardingDone(true);
-
 
             router.push({
                 pathname: '/(home)/therapist_home',
@@ -304,12 +391,16 @@ const TherapistOnboarding = () => {
             
         } catch (error) {
             console.error('Error submitting application:', error);
-            Alert.alert('Error', error instanceof Error ? error.message : 'Error submitting your application. Please try again.');
+            Alert.alert(
+                'Error',
+                error instanceof Error 
+                    ? error.message 
+                    : 'An error occurred while submitting your application. Please try again.'
+            );
         } finally {
             setLoading(false);
         }
     };
-
 
     const renderLocationDetailsStep = () => (
         <View className="flex-1">
@@ -497,7 +588,7 @@ const TherapistOnboarding = () => {
     );
 
     const renderServicesStep = () => (
-        <View className="flex-1">
+        <ScrollView className="flex-1">
             <Text className="text-2xl font-bold text-center">Therapist Onboarding</Text>
             <Text className="text-gray-500 mt-1 text-center mb-6">Services & Pricing</Text>
 
@@ -505,153 +596,43 @@ const TherapistOnboarding = () => {
                 <Text className="font-semibold text-lg mb-6">List of Services Offered</Text>
 
                 <View className="flex-col">
-
-                    <View className="flex-row mb-6">
-                        <View className="w-1/3">
-                            <TouchableOpacity
-                                onPress={() => toggleService('foot')}
-                                className="flex-row items-center"
-                            >
-                                <View className={`w-6 h-6 border rounded mr-2 ${selectedServices.includes('foot')
-                                    ? 'bg-primary'
-                                    : 'border-primary'
-                                } items-center justify-center`}>
-                                    {selectedServices.includes('foot') && (
-                                        <Ionicons name="checkmark" size={18} color="#fff" />
-                                    )}
+                    {servicesList.map((service) => (
+                        <View key={service.id} className="flex-row items-center mb-6 justify-between">
+                            <View className="flex-row items-center flex-1">
+                                <TouchableOpacity
+                                    onPress={() => toggleService(service.id)}
+                                    className="flex-row items-center"
+                                >
+                                    <View className={`w-6 h-6 border rounded mr-2 ${
+                                        selectedServices.includes(service.id)
+                                            ? 'bg-primary'
+                                            : 'border-primary'
+                                        } items-center justify-center`}>
+                                        {selectedServices.includes(service.id) && (
+                                            <Ionicons name="checkmark" size={18} color="#fff" />
+                                        )}
+                                    </View>
+                                    <Text className="text-base">{service.label}</Text>
+                                </TouchableOpacity>
+                            </View>
+                            {selectedServices.includes(service.id) && (
+                                <View className="flex-row items-center">
+                                    <Text className="mr-2">฿</Text>
+                                    <TextInput
+                                        value={servicePrices[service.id] || ''}
+                                        onChangeText={(text) => handlePriceChange(service.id, text)}
+                                        placeholder="0.00"
+                                        keyboardType="numeric"
+                                        className="border border-gray-200 rounded-lg p-2 w-24 bg-gray-50"
+                                        placeholderTextColor="#9CA3AF"
+                                    />
                                 </View>
-                                <Text className="text-base">Foot</Text>
-                            </TouchableOpacity>
+                            )}
                         </View>
-
-                        <View className="w-1/3">
-                            <TouchableOpacity
-                                onPress={() => toggleService('thai')}
-                                className="flex-row items-center"
-                            >
-                                <View className={`w-6 h-6 border rounded mr-2 ${selectedServices.includes('thai')
-                                    ? 'bg-primary'
-                                    : 'border-primary'
-                                } items-center justify-center`}>
-                                    {selectedServices.includes('thai') && (
-                                        <Ionicons name="checkmark" size={18} color="#fff" />
-                                    )}
-                                </View>
-                                <Text className="text-base">Thai</Text>
-                            </TouchableOpacity>
-                        </View>
-                        
-                        <View className="w-1/3">
-                            <TouchableOpacity
-                                onPress={() => toggleService('oil')}
-                                className="flex-row items-center"
-                            >
-                                <View className={`w-6 h-6 border rounded mr-2 ${selectedServices.includes('oil')
-                                    ? 'bg-primary'
-                                    : 'border-primary'
-                                } items-center justify-center`}>
-                                    {selectedServices.includes('oil') && (
-                                        <Ionicons name="checkmark" size={18} color="#fff" />
-                                    )}
-                                </View>
-                                <Text className="text-base">Oil</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-
-                    <View className="flex-row mb-6">
-                        <View className="w-1/3">
-                            <TouchableOpacity
-                                onPress={() => toggleService('aroma')}
-                                className="flex-row items-center"
-                            >
-                                <View className={`w-6 h-6 border rounded mr-2 ${selectedServices.includes('aroma')
-                                    ? 'bg-primary'
-                                    : 'border-primary'
-                                } items-center justify-center`}>
-                                    {selectedServices.includes('aroma') && (
-                                        <Ionicons name="checkmark" size={18} color="#fff" />
-                                    )}
-                                </View>
-                                <Text className="text-base">Aroma</Text>
-                            </TouchableOpacity>
-                        </View>
-
-                        <View className="w-1/3">
-                            <TouchableOpacity
-                                onPress={() => toggleService('4hands')}
-                                className="flex-row items-center"
-                            >
-                                <View className={`w-6 h-6 border rounded mr-2 ${selectedServices.includes('4hands')
-                                    ? 'bg-primary'
-                                    : 'border-primary'
-                                } items-center justify-center`}>
-                                    {selectedServices.includes('4hands') && (
-                                        <Ionicons name="checkmark" size={18} color="#fff" />
-                                    )}
-                                </View>
-                                <Text className="text-base">4 hands oil</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-
-                    <View className="flex-row mb-6">
-                        <View className="w-2/3">
-                            <TouchableOpacity
-                                onPress={() => toggleService('pedicure')}
-                                className="flex-row items-center"
-                            >
-                                <View className={`w-6 h-6 border rounded mr-2 ${selectedServices.includes('pedicure')
-                                    ? 'bg-primary'
-                                    : 'border-primary'
-                                } items-center justify-center`}>
-                                    {selectedServices.includes('pedicure') && (
-                                        <Ionicons name="checkmark" size={18} color="#fff" />
-                                    )}
-                                </View>
-                                <Text className="text-base">Pedicure/manicure</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
-
-                    <View className="flex-row">
-                        <View className="w-1/3">
-                            <TouchableOpacity
-                                onPress={() => toggleService('nails')}
-                                className="flex-row items-center"
-                            >
-                                <View className={`w-6 h-6 border rounded mr-2 ${selectedServices.includes('nails')
-                                    ? 'bg-primary'
-                                    : 'border-primary'
-                                } items-center justify-center`}>
-                                    {selectedServices.includes('nails') && (
-                                        <Ionicons name="checkmark" size={18} color="#fff" />
-                                    )}
-                                </View>
-                                <Text className="text-base">Nails</Text>
-                            </TouchableOpacity>
-                        </View>
-                        
-                        <View className="w-1/3">
-                            <TouchableOpacity
-                                onPress={() => toggleService('hairfan')}
-                                className="flex-row items-center"
-                            >
-                                <View className={`w-6 h-6 border rounded mr-2 ${selectedServices.includes('hairfan')
-                                    ? 'bg-primary'
-                                    : 'border-primary'
-                                } items-center justify-center`}>
-                                    {selectedServices.includes('hairfan') && (
-                                        <Ionicons name="checkmark" size={18} color="#fff" />
-                                    )}
-                                </View>
-                                <Text className="text-base">Hair fan</Text>
-                            </TouchableOpacity>
-                        </View>
-                    </View>
+                    ))}
                 </View>
             </View>
-        </View>
+        </ScrollView>
     );
 
     const renderTermsStep = () => (

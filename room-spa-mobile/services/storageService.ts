@@ -6,17 +6,25 @@ const USER_DATA_KEY = 'user_data';
 const ONBOARDING_DONE_KEY = 'onboarding_done';
 const PREFERENCES_KEY = 'user_preferences';
 
-export const storeAuthToken = async (token: string) => {
+export const storeAuthToken = async (token: string | null) => {
   try {
-    await AsyncStorage.setItem(AUTH_TOKEN_KEY, token);
+    if (token === null) {
+      await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
+    } else {
+      await AsyncStorage.setItem(AUTH_TOKEN_KEY, token);
+    }
   } catch (error) {
     console.error('Error storing auth token:', error);
   }
 };
 
-export const storeRefreshToken = async (token: string) => {
+export const storeRefreshToken = async (token: string | null) => {
   try {
-    await AsyncStorage.setItem(AUTH_REFRESH_TOKEN_KEY, token);
+    if (token === null) {
+      await AsyncStorage.removeItem(AUTH_REFRESH_TOKEN_KEY);
+    } else {
+      await AsyncStorage.setItem(AUTH_REFRESH_TOKEN_KEY, token);
+    }
   } catch (error) {
     console.error('Error storing refresh token:', error);
   }
@@ -59,10 +67,25 @@ export const removeAuthToken = async () => {
   }
 };
 
-export const storeUserData = async (userData: object) => {
+
+export const clearAuthTokens = async () => {
   try {
-    const jsonValue = JSON.stringify(userData);
-    await AsyncStorage.setItem(USER_DATA_KEY, jsonValue);
+    await AsyncStorage.multiRemove([AUTH_TOKEN_KEY, AUTH_REFRESH_TOKEN_KEY]);
+    console.log('Auth tokens cleared successfully');
+  } catch (error) {
+    console.error('Error clearing auth tokens:', error);
+    throw error;
+  }
+};
+
+export const storeUserData = async (userData: object | null) => {
+  try {
+    if (userData === null) {
+      await AsyncStorage.removeItem(USER_DATA_KEY);
+    } else {
+      const jsonValue = JSON.stringify(userData);
+      await AsyncStorage.setItem(USER_DATA_KEY, jsonValue);
+    }
   } catch (error) {
     console.error('Error storing user data:', error);
   }

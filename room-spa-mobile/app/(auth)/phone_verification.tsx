@@ -20,7 +20,11 @@ const PhoneVerification = () => {
   const [isVerifying, setIsVerifying] = useState(false);
   const inputRef = useRef<TextInput>(null);
   
+<<<<<<< HEAD
   // Get parameters from route
+=======
+
+>>>>>>> cb58f6e (latest)
   const identifier = params.identifier as string;
   const method = params.method as 'email' | 'phone';
   const isReset = params.isReset === 'true';
@@ -79,14 +83,21 @@ const PhoneVerification = () => {
       handleVerify(cleanedText);
     }
   };
+<<<<<<< HEAD
 
+=======
+>>>>>>> cb58f6e (latest)
   const handleVerify = async (otpString = otp.join('')) => {
     if (otpString.length === 6) {
       setIsVerifying(true);
       
       try {
         if (isReset) {
+<<<<<<< HEAD
           // Password reset flow (unchanged)
+=======
+
+>>>>>>> cb58f6e (latest)
           const result = await verifyResetCode({
             identifier: identifier,
             verification_token: otpString
@@ -106,6 +117,7 @@ const PhoneVerification = () => {
             await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
             Alert.alert("Verification Failed", result.message || "Invalid code. Please try again.");
           }
+<<<<<<< HEAD
         } else {
           // Signup verification flow
           const result = await verifyUserEmail({
@@ -125,6 +137,23 @@ const PhoneVerification = () => {
             } else {
               router.replace('/(auth)/customer_onboarding');
             }
+=======
+        } else {          const result = await verifyUserEmail({
+            identifier: identifier,
+            verification_token: otpString
+          });
+            if (result.success) {
+            await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            
+            // Show success message
+            Alert.alert(
+              "Verification Successful",
+              "Your account has been verified successfully. Please log in to continue.",
+              [
+                { text: "OK", onPress: () => router.replace('/(auth)/login') }
+              ]
+            );
+>>>>>>> cb58f6e (latest)
           } else {
             await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
             Alert.alert("Verification Failed", result.message || "Invalid code. Please try again.");
@@ -154,13 +183,21 @@ const PhoneVerification = () => {
           response = await requestPasswordReset({
             identifier: identifier
           });
+<<<<<<< HEAD
         } else {
           let formattedIdentifier = identifier;
+=======
+        } else {          let formattedIdentifier = identifier;
+>>>>>>> cb58f6e (latest)
           
           if (method === 'phone' && identifier.startsWith('+')) {
             formattedIdentifier = identifier.substring(1);
           }
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> cb58f6e (latest)
           response = await resendVerificationCode({
             identifier: formattedIdentifier,
             method: method

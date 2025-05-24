@@ -1,11 +1,16 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { Alert } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { 
-  storeAuthToken, getAuthToken, removeAuthToken,
-  storeUserData, getUserData, removeUserData,
+  storeAuthToken, getAuthToken, removeAuthToken, clearAuthTokens,
+  storeUserData, getUserData, removeUserData, clearAllData,
   storeOnboardingState, getOnboardingState,
   storeRefreshToken, getRefreshToken, storeTokens
 } from '../services/storageService';
-import { loginUser, registerUser, verifyEmail } from '@/services/authService';
+import { registerUser, verifyEmail, loginUser, getIsoFromCallingCode, getCountryNameFromCallingCode } from '../services/authService';
+import { refreshAccessToken as refreshTokenService, verifyToken, initializeAuth } from '../services/tokenService';
+import { TokenManager } from '../services/tokenManager';
+import { verifyAndRefreshToken } from '../services/authUtils';
 import { API_BASE_URL } from '@env';
 
 interface Country {
@@ -15,10 +20,11 @@ interface Country {
 }
 
 interface Address {
-  street: string;
-  city: string;
-  district: string;
-  country: string;
+  id?: number;
+  name?: string;
+  address: string;
+  latitude: string;
+  longitude: string;
 }
 
 interface TherapistData {
@@ -29,12 +35,11 @@ interface TherapistData {
     additionalPictures: (string | null)[];
     certificate: string | null;
     nationalId: string | null;
-  };
-  services?: string[];
+  };  services?: Record<string, number>;
   bankDetails?: {
-    bankName: string;
-    accountNumber: string;
-    swiftCode: string;
+    bank_name: string;
+    account_number: string;
+    swift_code: string;
   };
   status?: 'pending' | 'approved' | 'rejected';
 }
@@ -49,10 +54,13 @@ interface UserData {
   name?: string;
   email?: string;
   phone?: string;
+  phone_number?: string;
+  country_code?: number;
+  number?: number;
   gender?: string;
   country?: Country;
   profileImage?: string | null;
-  address?: Address;
+  address?: Address[];
   therapistData?: TherapistData;
   location?: UserLocation;
   role?: string;
@@ -66,11 +74,13 @@ interface LoginCredentials {
 interface RegisterData {
   name: string;
   email: string;
-  phone_number: string;
+  country_code: number;
+  number: number;
   gender: string;
   role: string;
   consent: boolean;
   password: string;
+  verification_method: string;
 }
 
 interface VerifyEmailData {
@@ -95,7 +105,7 @@ interface AuthContextType {
   refreshToken: string | null;
   setAuthToken: (token: string | null) => void;
   setRefreshToken: (token: string | null) => void;
-  login: (credentials: LoginCredentials) => Promise<{ success: boolean; message: string }>;
+  login: (credentials: LoginCredentials) => Promise<{ success: boolean; message: string; needsOnboarding?: boolean }>;
   register: (data: RegisterData) => Promise<{ success: boolean; message: string }>;
   verifyUserEmail: (data: VerifyEmailData) => Promise<{ success: boolean; message: string }>;
   logout: () => Promise<void>;
@@ -144,7 +154,19 @@ export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }) => {
   const [isOnboardingDone, setOnboardingDoneState] = useState<boolean>(false);
-  const [userData, setUserDataState] = useState<UserData>({});
+  const [userData, setUserDataState] = useState<UserData>({
+    name: '',
+    email: '',
+    phone: '',
+    gender: '',
+    profileImage: null,
+    role: '',    address: [{
+      name: 'Home',
+      address: '',
+      latitude: '0',
+      longitude: '0'
+    }]
+  });
   const [selectedCountry, setSelectedCountry] = useState<Country>({
     name: 'Thailand',
     flag: 'https://flagcdn.com/w320/th.png',
@@ -155,27 +177,46 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
   const [authToken, setAuthTokenState] = useState<string | null>(null);
   const [refreshToken, setRefreshTokenState] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [userRole, setUserRole] = useState<string | null>(null);
-
-  useEffect(() => {
+  const [userRole, setUserRole] = useState<string | null>(null);  useEffect(() => {
     const initAuthState = async () => {
       try {
-        const token = await getAuthToken();
-        const refresh = await getRefreshToken();
+        const { token, refresh, isValid } = await initializeAuth();
         
-        if (token) {
+        if (token && isValid) {
           setAuthTokenState(token);
+          setRefreshTokenState(refresh);
           setIsAuthenticated(true);
-          
-          if (refresh) {
-            setRefreshTokenState(refresh);
-          }
-          
+
           const storedUserData = await getUserData();
           if (storedUserData) {
-            setUserDataState(storedUserData);
-            setUserRole(storedUserData.role || null);
+
+            if (storedUserData.phone) {
+              const phoneNumber = storedUserData.phone;
+              if (phoneNumber.startsWith('+')) {
+                const actualPhoneNumber = phoneNumber.slice(-10);
+                const countryCode = phoneNumber.slice(0, phoneNumber.length - 10);
+                
+                if (countryCode) {
+                  const flagUrl = `https://flagcdn.com/w320/${getIsoFromCallingCode(countryCode.replace('+', ''))}.png`;
+                  setSelectedCountry({
+                    name: getCountryNameFromCallingCode(countryCode.replace('+', '')),
+                    flag: flagUrl,
+                    callingCode: countryCode
+                  });
+                }
+              }
+              setUserDataState({
+                ...storedUserData,
+                phone: phoneNumber
+              });
+            }
           }
+          setUserRole(storedUserData?.role || null);
+        } else {
+          setAuthTokenState(null);
+          setRefreshTokenState(null);
+          setIsAuthenticated(false);
+          setUserDataState({});
         }
 
         const onboardingCompleted = await getOnboardingState();
@@ -196,9 +237,21 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
   };
 
   const setUserData = async (data: Partial<UserData>) => {
-    const updatedData = { ...userData, ...data };
+    console.log('Setting user data:', data);
+    let updatedData = { ...userData, ...data };    if (updatedData.phone_number) {
+      updatedData.phone = updatedData.phone_number;
+    } else if (updatedData.phone && !updatedData.phone.startsWith('+')) {
+      if (updatedData.country_code) {
+        updatedData.phone = `+${updatedData.country_code}${updatedData.phone.slice(-10)}`;
+      } else if (selectedCountry.callingCode) {
+        const code = selectedCountry.callingCode.replace('+', '');
+        updatedData.phone = `+${code}${updatedData.phone.slice(-10)}`;
+      }
+    }
+    
     setUserDataState(updatedData);
     await storeUserData(updatedData);
+    console.log('Updated user data stored:', updatedData);
   };
 
   const setAuthToken = async (token: string | null) => {
@@ -260,105 +313,229 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
     } catch (error) {
       console.error('Error getting current location:', error);
     }
-  };
-
-  const refreshAccessToken = async (): Promise<boolean> => {
-    if (!refreshToken) return false;
-    
+  };  const refreshAccessToken = async (): Promise<boolean> => {
     try {
-      const response = await fetch(`${API_BASE_URL}/token/refresh/`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          refresh: refreshToken
-        }),
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        if (data.access) {
-          await setAuthToken(data.access);
-          return true;
-        }
+      if (!isAuthenticated) {
+        return false;
       }
+
+      const tokenManager = TokenManager.getInstance();
+      const validationResult = await tokenManager.validateAndRefreshToken();
       
-      if (response.status === 401) {
-        await logout();
+      if (validationResult.isValid && validationResult.token) {
+        setAuthTokenState(validationResult.token);
+        return true;
       }
-      
+
+      setIsAuthenticated(false);
+      setAuthTokenState(null);
+      setRefreshTokenState(null);
       return false;
     } catch (error) {
       console.error('Error refreshing token:', error);
       return false;
     }
   };
+  const checkUserProfile = async (inputToken: string) => {
+    try {
+      const tokenManager = TokenManager.getInstance();
+      const validationResult = await tokenManager.validateAndRefreshToken();
+      
+      if (!validationResult.isValid || !validationResult.token) {
+        setIsAuthenticated(false);
+        return { hasProfile: false };
+      }
 
-  const login = async (credentials: LoginCredentials) => {
+      const token = validationResult.token;
+
+      const response = await fetch(`${API_BASE_URL}/user-profile/`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/json'
+        }
+      });
+
+      if (response.status === 401) {
+        const refreshResult = await refreshAccessToken();
+        if (refreshResult) {
+          return checkUserProfile(token);
+        }
+        return { hasProfile: false };
+      }
+
+      if (!response.ok) {
+        console.error('Error fetching user profile:', response.status);
+        return { hasProfile: false };
+      }
+
+      const profileData = await response.json();
+      console.log('User profile data:', profileData);
+      
+      const hasProfile = profileData && 
+        ((profileData.user && profileData.user.gender) || 
+         (profileData.gender && profileData.gender.length > 0));
+      
+      const isOnboardingRequired = profileData.is_onboarding_required === true;
+
+      if (hasProfile) {
+        const userData = profileData.user || profileData;
+        const mappedProfileData = {
+          name: userData.name,
+          email: userData.email,
+          phone: userData.phone_number || userData.phone,
+          gender: userData.gender,
+          profileImage: profileData.pictures?.profile_picture || userData.profile_picture,
+          role: userData.role
+        };
+
+        if (profileData.role?.toLowerCase() === 'customer') {
+          const addressResponse = await fetch(`${API_BASE_URL}/customer/address/`, {
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Accept': 'application/json'
+            }
+          });
+
+          if (addressResponse.status === 404) {
+            return { 
+              hasProfile: true, 
+              hasAddress: false,
+              profileData: mappedProfileData 
+            };
+          }
+
+          if (addressResponse.status === 401) {
+            const refreshResult = await refreshAccessToken();
+            if (refreshResult) {
+              return checkUserProfile(token);
+            }
+            return { 
+              hasProfile: true, 
+              hasAddress: false,
+              profileData: mappedProfileData 
+            };
+          }
+
+          const addressData = await addressResponse.json();
+          return { 
+            hasProfile: true, 
+            hasAddress: addressData && addressData.address && Object.keys(addressData.address).length > 0,
+            profileData: mappedProfileData,
+            addressData: addressData.address,
+            isOnboardingRequired: isOnboardingRequired
+          };
+        }
+
+        return { 
+          hasProfile: true, 
+          hasAddress: true,
+          profileData: mappedProfileData,
+          isOnboardingRequired: isOnboardingRequired
+        };
+      }
+
+      return { 
+        hasProfile: false,
+        isOnboardingRequired: true
+      };
+    } catch (error) {
+      console.error('Error checking user profile:', error);
+      return { hasProfile: false };
+    }
+  };  const login = async (credentials: LoginCredentials) => {
     setIsLoading(true);
     try {
       const response = await loginUser(credentials);
-      
-      if (response.success) {
-        // Store and set the tokens if they are available
-        if (response.access_token && response.refresh_token) {
-          await storeTokens(response.access_token, response.refresh_token);
-          setAuthTokenState(response.access_token);
-          setRefreshTokenState(response.refresh_token);
-          setIsAuthenticated(true);
-        } 
-        else if (response.token) {
-          await storeAuthToken(response.token);
-          setAuthTokenState(response.token);
-          setIsAuthenticated(true);
+        if (response.success && (response.access_token || response.token)) {
+        const tokenToVerify = response.access_token || response.token;
+        if (!tokenToVerify) {
+          return { success: false, message: 'No token received from server.' };
         }
+
+
+        const refreshTokenValue = response.refresh_token;
+        await storeTokens(tokenToVerify, refreshTokenValue || '');
+
+
+        const tokenManager = TokenManager.getInstance();
+        const validationResult = await tokenManager.validateAndRefreshToken();
+
+        if (!validationResult.isValid || !validationResult.token) {
+          await clearAuthTokens();
+          return { success: false, message: 'Token validation failed. Please try again.' };
+        }
+
+
+        await storeTokens(tokenToVerify, refreshTokenValue || '');
+        setAuthTokenState(tokenToVerify);
+        setRefreshTokenState(refreshTokenValue || null);
+        setIsAuthenticated(true);
+
+        const profileData = response.data;
+        const actualRole = profileData?.role?.toLowerCase();
+        const selectedRole = userRole?.toLowerCase();
+
+        if (actualRole && selectedRole && actualRole !== selectedRole) {
+          await removeAuthToken();
+          await removeUserData();
+          setAuthTokenState(null);
+          setRefreshTokenState(null);
+          setIsAuthenticated(false);
+          return {
+            success: false,
+            message: `Role mismatch. You selected ${selectedRole} but this account is registered as a ${actualRole}.`
+          };
+        }
+
+        if (profileData?.role) {
+          setUserRole(profileData.role);
+        }          
+        const profileCheck = await checkUserProfile(tokenToVerify);
         
-        // Update the user data if available
-        if (response.data) {
-          await setUserData({
-            ...userData,
+        if (profileCheck.profileData) {
+          const updatedUserData: Partial<UserData> = {
+            ...response.data,
+            ...profileCheck.profileData,
+            address: profileCheck.addressData
+          };
+          await setUserData(updatedUserData);
+        } else if (response.data) {
+          const baseUserData: Partial<UserData> = {
             name: response.data.name,
             email: response.data.email,
-            phone: response.data.phone_number,
+            phone: response.data.phone,
             gender: response.data.gender,
             role: response.data.role,
-          });
-          
-          // Set the user role
-          if (response.data.role) {
-            setUserRole(response.data.role);
-          }
-          
-          // Check if onboarding is completed
-          if (response.data.is_onboarding_completed !== undefined) {
-            await setOnboardingDone(response.data.is_onboarding_completed);
-          } else {
-            // If not explicitly defined, check if we have enough data to consider onboarding complete
-            const isOnboardingDoneDefault = !!(response.data.address || 
-              (response.data.role?.toLowerCase() === 'therapist' && response.data.therapist_profile_completed));
-            await setOnboardingDone(isOnboardingDoneDefault);
-          }
+            profileImage: response.data.profileImage
+          };
+          await setUserData(baseUserData);
         }
-        
-        return { success: true, message: response.message };
+
+
+        const needsOnboarding = profileCheck.isOnboardingRequired === true;
+
+        await setOnboardingDone(!needsOnboarding);
+        return { 
+          success: true, 
+          message: 'Login successful', 
+          needsOnboarding: needsOnboarding
+        };
       }
-      
+
       return { 
         success: false, 
-        message: response.error || 'Login failed. Please check your credentials.' 
+        message: response.message || 'Login failed' 
       };
     } catch (error) {
       console.error('Login error:', error);
       return { 
         success: false, 
-        message: error instanceof Error ? error.message : 'An unexpected error occurred' 
+        message: 'Network error occurred' 
       };
     } finally {
       setIsLoading(false);
     }
   };
-
   const register = async (data: RegisterData) => {
     setIsLoading(true);
     try {
@@ -376,15 +553,17 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
           setAuthTokenState(response.token);
           setIsAuthenticated(true);
         }
-        
-        if (response.data) {
+          if (response.data) {
+          const formattedPhone = `+${data.country_code}${data.number}`;
+          
           await setUserData({
             name: data.name,
             email: data.email,
-            phone: data.phone_number,
+            phone: formattedPhone,
+            country_code: data.country_code,
+            number: data.number,
             gender: data.gender,
-            role: data.role,
-            ...response.data
+            role: data.role
           });
           
           setUserRole(data.role);
@@ -449,29 +628,63 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const logout = async () => {
+  };  const logout = async () => {
     setIsLoading(true);
     try {
-      // Note: We intentionally don't clear the 'appOnboardingComplete' flag in AsyncStorage
-      // so users don't have to go through app onboarding again after logging out
+      if (authToken && refreshToken) {
+        try {
+          await fetch(`${API_BASE_URL}/logout/`, {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${authToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ refresh_token: refreshToken })
+          });
+        } catch (error) {
+          console.error('API logout error:', error);
+        }
+      }
+
+      await clearAuthTokens();
+      await clearAllData();
       
-      await removeAuthToken();
-      await removeUserData();
       setAuthTokenState(null);
       setRefreshTokenState(null);
       setIsAuthenticated(false);
-      setUserDataState({});
-      
-      // Only reset role-specific onboarding status, not app onboarding
+      setUserDataState({
+        name: '',
+        email: '',
+        phone: '',
+        gender: '',
+        profileImage: null,
+        role: '',
+        address: [{
+          name: 'Home',
+          address: '',
+          latitude: '0',
+          longitude: '0'
+        }]
+      });
       await storeOnboardingState(false);
       setOnboardingDoneState(false);
+      setUserRole(null);
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
       setIsLoading(false);
     }
+  };  const validateAndRefreshAuthToken = async (token: string): Promise<string | null> => {
+    const isValid = await verifyToken(token);
+    if (!isValid) {
+      const refreshResult = await refreshAccessToken();
+      if (refreshResult) {
+        const newToken = await getAuthToken();
+        return newToken;
+      }
+      return null;
+    }
+    return token;
   };
 
   const checkTherapistOnboardingStatus = async (): Promise<boolean> => {
@@ -480,28 +693,33 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
     }
 
     try {
-      // Check therapist location data
-      const locationResponse = await fetch(`${API_BASE_URL}/therapist/location/`, {
-        method: 'GET',
-        headers: {
-          'Accept': 'application/json',
-          'Authorization': `Bearer ${authToken}`,
-        },
-      });
+      const tokenManager = TokenManager.getInstance();
+      const validationResult = await tokenManager.validateAndRefreshToken();
+      
+      if (!validationResult.isValid || !validationResult.token) {
+        return false;
+      }
 
-      // Check therapist pictures data
-      const picturesResponse = await fetch(`${API_BASE_URL}/therapist/pictures/`, {
-        method: 'GET',
-        headers: {
-          'Accept': 'application/json',
-          'Authorization': `Bearer ${authToken}`,
-        },
-      });
+      const token = validationResult.token;
+
+      const [locationResponse, picturesResponse] = await Promise.all([
+        fetch(`${API_BASE_URL}/therapist/location/`, {
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          }
+        }),
+        fetch(`${API_BASE_URL}/therapist/pictures/`, {
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          }
+        })
+      ]);
 
       let locationData;
       let picturesData;
       
-      // Try to parse responses as JSON
       try {
         if (locationResponse.ok) {
           locationData = await locationResponse.json();
@@ -518,13 +736,11 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
         console.error('Error parsing pictures response:', e);
       }
 
-      // If both responses are empty or failed, therapist onboarding is not complete
       const isLocationComplete = locationData && Object.keys(locationData).length > 0;
       const isPicturesComplete = picturesData && Object.keys(picturesData).length > 0;
       
       const isOnboardingComplete = isLocationComplete && isPicturesComplete;
       
-      // Update the onboarding state
       if (!isOnboardingComplete) {
         await setOnboardingDone(false);
       } else {

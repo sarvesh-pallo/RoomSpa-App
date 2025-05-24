@@ -4,6 +4,7 @@ import { getBankDetails, updateBankDetails } from '../services/therapistService'
 import { useAuth } from '../context/authContext';
 
 interface BankDetails {
+  id?: number;
   bank_name: string;
   account_number: string;
   swift_code: string;
@@ -18,8 +19,8 @@ const BankDetailsForm = ({ initialBankDetails, onBankDetailsUpdated }: BankDetai
   const { userData, setUserData } = useAuth();
   const [loading, setLoading] = useState(false);
   const [fetchingDetails, setFetchingDetails] = useState(true);
-  
-  const [bankDetails, setBankDetails] = useState<BankDetails>({
+    const [bankDetails, setBankDetails] = useState<BankDetails>({
+    id: initialBankDetails?.id,
     bank_name: initialBankDetails?.bank_name || '',
     account_number: initialBankDetails?.account_number || '',
     swift_code: initialBankDetails?.swift_code || ''
@@ -37,12 +38,13 @@ const BankDetailsForm = ({ initialBankDetails, onBankDetailsUpdated }: BankDetai
   const fetchBankDetails = async () => {
     setFetchingDetails(true);
     try {
-      const response = await getBankDetails();
-      if (response.success && response.data) {
+      const response = await getBankDetails();      if (response.success && response.data && response.data.length > 0) {
+        const details = response.data[0];
         setBankDetails({
-          bank_name: response.data.bank_name || '',
-          account_number: response.data.account_number || '',
-          swift_code: response.data.swift_code || ''
+          id: details.id,
+          bank_name: details.bank_name || '',
+          account_number: details.account_number || '',
+          swift_code: details.swift_code || ''
         });
       }
     } catch (error) {
@@ -80,7 +82,7 @@ const BankDetailsForm = ({ initialBankDetails, onBankDetailsUpdated }: BankDetai
       const response = await updateBankDetails(bankDetails);
       
       if (response.success) {
-        // Call callback if provided
+
         if (onBankDetailsUpdated) {
           onBankDetailsUpdated(bankDetails);
         }

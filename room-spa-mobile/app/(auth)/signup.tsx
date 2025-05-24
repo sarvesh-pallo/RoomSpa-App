@@ -221,13 +221,11 @@ const SignUp = () => {
 
   return (
     <ScrollView className="flex-1 bg-white px-4">
-
       <TouchableOpacity onPress={() => router.push("/(auth)/welcome_screen")} className="flex-row items-center gap-1 mt-12">
         <Ionicons name="chevron-back" size={18} color="black" />
         <Text className="text-base font-semibold">Back</Text>
       </TouchableOpacity>
       <Text className="text-2xl font-bold mt-10">Sign up</Text>
-
 
       <View className="mt-10 space-y-3 gap-6">
         <View>
@@ -253,7 +251,6 @@ const SignUp = () => {
           />
           {errors.email ? <Text className="text-red-500 text-sm mt-1">{errors.email}</Text> : null}
         </View>
-
 
         <View>
           <View className="flex-row">
@@ -285,7 +282,6 @@ const SignUp = () => {
           </View>
           {errors.phone ? <Text className="text-red-500 text-sm mt-1">{errors.phone}</Text> : null}
         </View>
-
 
         <View>
           <TouchableOpacity 
@@ -328,7 +324,6 @@ const SignUp = () => {
           </Text>
         </View>
 
-
         <View>
           <View className="relative">
             <TextInput
@@ -354,7 +349,6 @@ const SignUp = () => {
         </View>
       </View>
 
-
       <View className="flex-row items-start mt-4">
         <TouchableOpacity 
           onPress={() => setAgreed(!agreed)}
@@ -373,7 +367,6 @@ const SignUp = () => {
         </Text>
       </View>
 
-
       <TouchableOpacity 
         onPress={handleSignUp}
         disabled={submitLoading || !agreed}
@@ -388,13 +381,11 @@ const SignUp = () => {
         )}
       </TouchableOpacity>
 
-      {/* OR Divider */}
       <View className="flex-row items-center my-6">
         <View className="flex-1 h-[1px] bg-gray-200" />
         <Text className="mx-4 text-gray-400 font-medium">or</Text>
         <View className="flex-1 h-[1px] bg-gray-200" />
       </View>
-
 
       <View className="flex-row justify-center space-x-3 gap-4">
         <TouchableOpacity className="w-14 h-14 border border-gray-200 rounded-lg items-center justify-center">
@@ -417,7 +408,6 @@ const SignUp = () => {
         </TouchableOpacity>
       </View>
 
-
       <View className="flex-row justify-center mt-6 mb-6">
         <Text className="text-gray-500 font-sans">Already have an account? </Text>
         <Link href="/(auth)/login" asChild>
@@ -426,7 +416,6 @@ const SignUp = () => {
           </TouchableOpacity>
         </Link>
       </View>
-
 
       <Modal
         visible={showGenderModal}
@@ -456,7 +445,6 @@ const SignUp = () => {
           </View>
         </View>
       </Modal>
-
 
       <Modal
         visible={showCountryModal}
