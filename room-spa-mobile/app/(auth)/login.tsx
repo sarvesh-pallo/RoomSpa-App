@@ -28,19 +28,27 @@ const Login = () => {
       const response = await login({
         identifier: identifier.trim(),
         password: password.trim()
-      });      if (response.success) {
-
+      });
+      
+      if (response.success) {
+        console.log("Login successful, checking if onboarding needed:", response.needsOnboarding);
+        
         if (response.needsOnboarding) {
+          console.log(`Redirecting to ${userRole} onboarding`);
           if (userRole.toLowerCase() === 'customer') {
             router.replace('/(auth)/customer_onboarding');
           } else {
             router.replace('/(auth)/therapist_onboarding');
           }
         } else {
-
+          console.log(`Redirecting to ${userRole} home screen`);
+          
+          // Use the correct path format for therapist home
           const route = userRole.toLowerCase() === 'customer' 
             ? '/(home)/home'
-            : '/therapist_home';
+            : '/(home)/(therapist)/therapist_home';
+            
+          console.log('Navigating to route:', route);
           router.replace(route);
         }
       } else {

@@ -111,7 +111,10 @@ export const removeUserData = async () => {
 
 export const storeOnboardingState = async (completed: boolean) => {
   try {
-    await AsyncStorage.setItem(ONBOARDING_DONE_KEY, JSON.stringify(completed));
+    const valueToStore = String(completed);
+    console.log('Storing onboarding state:', valueToStore);
+    await AsyncStorage.setItem(ONBOARDING_DONE_KEY, valueToStore);
+    console.log('Onboarding state stored successfully');
   } catch (error) {
     console.error('Error storing onboarding state:', error);
   }
@@ -120,7 +123,10 @@ export const storeOnboardingState = async (completed: boolean) => {
 export const getOnboardingState = async () => {
   try {
     const value = await AsyncStorage.getItem(ONBOARDING_DONE_KEY);
-    return value === 'true';
+    console.log('Retrieved raw onboarding state:', value);
+    const parsed = value === 'true';
+    console.log('Parsed onboarding state:', parsed);
+    return parsed;
   } catch (error) {
     console.error('Error getting onboarding state:', error);
     return false;

@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, Modal, Image } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Text, TouchableOpacity, Modal, Image, BackHandler, Dimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/authContext';
@@ -16,6 +16,25 @@ interface TherapistSidebarMenuProps {
 const TherapistSidebarMenu = ({ isVisible, onClose, profile }: TherapistSidebarMenuProps) => {
     const router = useRouter();
     const { logout } = useAuth();
+    const screenHeight = Dimensions.get('window').height;
+    
+    useEffect(() => {
+        const backAction = () => {
+            if (isVisible) {
+                onClose();
+                return true;
+            }
+            return false;
+        };
+
+        const backHandler = BackHandler.addEventListener(
+            'hardwareBackPress',
+            backAction
+        );
+
+        return () => backHandler.remove();
+    }, [isVisible, onClose]);
+
     const menuItems = [
         { icon: 'person-outline', label: 'Profile', route: '/(home)/(therapist)/profile' },
         { icon: 'time-outline', label: 'Recent Orders', route: '/(home)/(therapist)/recent_orders' },
@@ -23,7 +42,9 @@ const TherapistSidebarMenu = ({ isVisible, onClose, profile }: TherapistSidebarM
         { icon: 'notifications-outline', label: 'Notifications', route: '/(home)/(therapist)/notification' },
         { icon: 'chatbox-outline', label: 'Inbox', route: '/(home)/(therapist)/inbox' },
         { icon: 'help-circle-outline', label: 'Help & feedback', route: '/(home)/(therapist)/help' },
-    ];    const handleNavigation = (route: string) => {
+    ];    
+
+    const handleNavigation = (route: string) => {
         onClose();
         router.push(route);
     };
@@ -32,21 +53,21 @@ const TherapistSidebarMenu = ({ isVisible, onClose, profile }: TherapistSidebarM
         await logout();
         onClose();
         router.replace("/(auth)/signup_selection");
-    };
-
-    return (
+    };    return (
         <Modal
-            animationType="slide"
+            animationType="fade"
             transparent={true}
             visible={isVisible}
             onRequestClose={onClose}
+            statusBarTranslucent={true}
         >
-            <TouchableOpacity
-                style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}
-                onPress={onClose}
-                activeOpacity={1}
-            >
-                <View className="w-3/4 h-full bg-white">
+            <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}>
+                <TouchableOpacity 
+                    style={{ position: 'absolute', right: 0, width: '25%', height: '100%' }}
+                    onPress={onClose}
+                    activeOpacity={1}
+                />
+                <View style={{ position: 'absolute', left: 0, top: 0, width: '75%', height: '100%', backgroundColor: 'white' }}>
                     <View className="p-6 bg-purple-50">
                         <TouchableOpacity className="self-end" onPress={onClose}>
                             <Ionicons name="close" size={24} color="#333" />
@@ -83,7 +104,13 @@ const TherapistSidebarMenu = ({ isVisible, onClose, profile }: TherapistSidebarM
                         <Text className="ml-4 text-gray-700">Sign Out</Text>
                     </TouchableOpacity>
                 </View>
-            </TouchableOpacity>
+                
+                <TouchableOpacity 
+                    style={{ position: 'absolute', right: 0, top: 0, width: '25%', height: '100%' }}
+                    onPress={onClose}
+                    activeOpacity={1}
+                />
+            </View>
         </Modal>
     );
 };

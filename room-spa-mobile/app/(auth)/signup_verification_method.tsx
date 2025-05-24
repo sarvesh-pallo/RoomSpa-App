@@ -8,11 +8,7 @@ const SignupVerificationMethod = () => {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { email, phone, registrationData: registrationDataParam } = params;
-<<<<<<< HEAD
-  const { register } = useAuth();
-=======
   const { register, login } = useAuth();
->>>>>>> cb58f6e (latest)
 
   const parsedRegistrationData = registrationDataParam ? JSON.parse(registrationDataParam as string) : null;
 
@@ -41,43 +37,25 @@ const SignupVerificationMethod = () => {
 
     setIsLoading(true);
     try {
-<<<<<<< HEAD
-      // Add verification_method to the registration data
-=======
-
->>>>>>> cb58f6e (latest)
       const registrationDataWithMethod = {
         ...parsedRegistrationData,
         verification_method: selectedMethod
       };
 
       const registerResult = await register(registrationDataWithMethod);
-<<<<<<< HEAD
-      
-      if (registerResult.success) {
-        // Registration was successful, now navigate to verification screen
-        const identifier = selectedMethod === 'email' ? email : phone;
-        
-        // Navigate directly to phone_verification - no separate verification request needed
-=======
         if (registerResult.success) {
 
         const identifier = selectedMethod === 'email' ? email : phone;
 
         const password = parsedRegistrationData.password;
         
->>>>>>> cb58f6e (latest)
         router.push({
           pathname: '/(auth)/phone_verification',
           params: { 
             identifier: identifier as string,
             method: selectedMethod,
-<<<<<<< HEAD
-            isReset: 'false'
-=======
             isReset: 'false',
             password: password 
->>>>>>> cb58f6e (latest)
           }
         });
       } else {

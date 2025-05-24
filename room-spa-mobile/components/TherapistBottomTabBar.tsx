@@ -1,4 +1,4 @@
-      import React from 'react';
+import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useRouter, usePathname } from 'expo-router';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -29,6 +29,7 @@ const TherapistBottomTabBar: React.FC<TherapistBottomTabBarProps> = ({ currentRo
           Home
         </Text>
       </TouchableOpacity>
+
 
       <TouchableOpacity 
         className="items-center -mt-16"
@@ -61,6 +62,8 @@ const TherapistBottomTabBar: React.FC<TherapistBottomTabBarProps> = ({ currentRo
           Inbox
         </Text>
       </TouchableOpacity>
+
+      
     </View>
   );
 };

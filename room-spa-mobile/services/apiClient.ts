@@ -63,10 +63,7 @@ export const redirectToLogin = () => {
   );
 };
 
-/**
- * Refreshes the access token using the refresh token
- * @returns {Promise<RefreshTokenResponse>} The response with the new access token
- */
+
 export const refreshAccessToken = async (): Promise<RefreshTokenResponse> => {
   try {
     const refreshToken = await getRefreshToken();

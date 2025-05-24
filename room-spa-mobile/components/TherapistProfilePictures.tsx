@@ -6,10 +6,10 @@ import { uploadTherapistPictures } from '../services/imageUploadService';
 import { useAuth } from '../context/authContext';
 
 interface TherapistPictures {
-  profilePicture: string | null;
+  profile_picture: string | null;
   certificate: string | null;
-  nationalId: string | null;
-  additionalPictures: (string | null)[];
+  national_id: string | null;
+  more_pictures: (string | null)[];
 }
 
 interface TherapistProfilePicturesProps {
@@ -24,20 +24,15 @@ const TherapistProfilePictures = ({
   const { userData, setUserData } = useAuth();
   
   const [picturesData, setPicturesData] = useState<TherapistPictures>({
-    profilePicture: initialPictures?.profilePicture || null,
+    profile_picture: initialPictures?.profile_picture || null,
     certificate: initialPictures?.certificate || null,
-    nationalId: initialPictures?.nationalId || null,
-    additionalPictures: initialPictures?.additionalPictures || [null, null, null, null],
+    national_id: initialPictures?.national_id || null,
+    more_pictures: initialPictures?.more_pictures || [null, null, null, null],
   });
   
   const [loading, setLoading] = useState(false);
 
-<<<<<<< HEAD
-  // Handle image selection
-=======
-
->>>>>>> cb58f6e (latest)
-  const handleImagePicker = async (field: 'profilePicture' | 'certificate' | 'nationalId' | number) => {
+  const handleImagePicker = async (field: 'profile_picture' | 'certificate' | 'national_id' | number) => {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
@@ -56,21 +51,16 @@ const TherapistProfilePictures = ({
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const selectedImage = result.assets[0].uri;
 
-        if (field === 'profilePicture') {
-          setPicturesData(prev => ({ ...prev, profilePicture: selectedImage }));
+        if (field === 'profile_picture') {
+          setPicturesData(prev => ({ ...prev, profile_picture: selectedImage }));
         } else if (field === 'certificate') {
           setPicturesData(prev => ({ ...prev, certificate: selectedImage }));
-        } else if (field === 'nationalId') {
-          setPicturesData(prev => ({ ...prev, nationalId: selectedImage }));
+        } else if (field === 'national_id') {
+          setPicturesData(prev => ({ ...prev, national_id: selectedImage }));
         } else if (typeof field === 'number') {
-<<<<<<< HEAD
-          // For additional pictures
-=======
-
->>>>>>> cb58f6e (latest)
-          const updatedPictures = [...picturesData.additionalPictures];
+          const updatedPictures = [...picturesData.more_pictures];
           updatedPictures[field] = selectedImage;
-          setPicturesData(prev => ({ ...prev, additionalPictures: updatedPictures }));
+          setPicturesData(prev => ({ ...prev, more_pictures: updatedPictures }));
         }
       }
     } catch (error) {
@@ -83,20 +73,15 @@ const TherapistProfilePictures = ({
     try {
       setLoading(true);
       
-<<<<<<< HEAD
-      // Filter out null values from additionalPictures
-=======
-
->>>>>>> cb58f6e (latest)
-      const validAdditionalPictures = picturesData.additionalPictures.filter(
+      const validAdditionalPictures = picturesData.more_pictures.filter(
         (pic): pic is string => pic !== null
       );
       
       const uploadResponse = await uploadTherapistPictures({
-        profilePicture: picturesData.profilePicture || undefined,
+        profile_picture: picturesData.profile_picture || undefined,
         certificate: picturesData.certificate || undefined, 
-        nationalId: picturesData.nationalId || undefined,
-        additionalPictures: validAdditionalPictures.length > 0 ? validAdditionalPictures : undefined
+        national_id: picturesData.national_id || undefined,
+        more_pictures: validAdditionalPictures.length > 0 ? validAdditionalPictures : undefined
       });
       
       if (uploadResponse.success) {
@@ -104,11 +89,6 @@ const TherapistProfilePictures = ({
           onPicturesUpdated(picturesData);
         }
         
-<<<<<<< HEAD
-        // Update userData context if it exists
-=======
-
->>>>>>> cb58f6e (latest)
         if (userData?.therapistData) {
           setUserData({
             ...userData,
@@ -137,13 +117,13 @@ const TherapistProfilePictures = ({
       <View className="mt-2 items-center">
         <View className="items-center">
           <TouchableOpacity
-            onPress={() => handleImagePicker('profilePicture')}
+            onPress={() => handleImagePicker('profile_picture')}
             className="relative mb-6"
           >
-            {picturesData.profilePicture ? (
+            {picturesData.profile_picture ? (
               <View>
                 <Image
-                  source={{ uri: picturesData.profilePicture }}
+                  source={{ uri: picturesData.profile_picture }}
                   className="w-48 h-48 rounded-md"
                   resizeMode="cover"
                 />
@@ -166,7 +146,7 @@ const TherapistProfilePictures = ({
 
         <Text className="font-bold text-lg my-4 self-start">Additional Pictures</Text>
 
-        {picturesData.additionalPictures.map((pic, index) => (
+        {picturesData.more_pictures.map((pic, index) => (
           <View key={`add-pic-${index}`} className="flex-row items-center mb-4 w-full border border-gray-200 rounded-lg bg-gray-50">
             <TouchableOpacity
               onPress={() => handleImagePicker(index)}
@@ -182,9 +162,9 @@ const TherapistProfilePictures = ({
             {pic && (
               <TouchableOpacity 
                 onPress={() => {
-                  const updatedPics = [...picturesData.additionalPictures];
+                  const updatedPics = [...picturesData.more_pictures];
                   updatedPics[index] = null;
-                  setPicturesData(prev => ({ ...prev, additionalPictures: updatedPics }));
+                  setPicturesData(prev => ({ ...prev, more_pictures: updatedPics }));
                 }}
                 className="pr-3"
               >
@@ -222,19 +202,19 @@ const TherapistProfilePictures = ({
         <Text className="mb-2 self-start">National ID</Text>
         <View className="flex-row items-center mb-4 w-full border border-gray-200 rounded-lg bg-gray-50">
           <TouchableOpacity
-            onPress={() => handleImagePicker('nationalId')}
+            onPress={() => handleImagePicker('national_id')}
             className="bg-primary py-3 px-4 rounded-l-md mr-2"
           >
             <Text className="text-white font-medium">Choose File</Text>
           </TouchableOpacity>
 
           <Text className="text-gray-400 flex-1 truncate">
-            {picturesData.nationalId ? picturesData.nationalId.split('/').pop() : 'No File Selected'}
+            {picturesData.national_id ? picturesData.national_id.split('/').pop() : 'No File Selected'}
           </Text>
           
-          {picturesData.nationalId && (
+          {picturesData.national_id && (
             <TouchableOpacity 
-              onPress={() => setPicturesData(prev => ({ ...prev, nationalId: null }))}
+              onPress={() => setPicturesData(prev => ({ ...prev, national_id: null }))}
               className="pr-3"
             >
               <Ionicons name="close-circle" size={20} color="gray" />

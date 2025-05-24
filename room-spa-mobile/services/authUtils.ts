@@ -1,5 +1,5 @@
 import { verifyToken, refreshAccessToken as refreshTokenService } from './tokenService';
-import { clearAuthTokens, getAuthToken } from './storageService';
+import { clearAuthTokens } from './storageService';
 
 export const verifyAndRefreshToken = async (token: string | null): Promise<{ isValid: boolean; token: string | null }> => {
   try {

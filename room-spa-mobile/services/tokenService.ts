@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '@env';
-import { storeTokens, clearAuthTokens, getAuthToken, getRefreshToken } from './storageService';
+import { storeTokens, getAuthToken, getRefreshToken } from './storageService';
 
 interface TokenResponse {
   success: boolean;

@@ -52,11 +52,7 @@ export default function Onboarding() {
 
     await AsyncStorage.setItem('appOnboardingComplete', 'true');
     await setOnboardingDone(true);
-<<<<<<< HEAD
-    router.push('/(auth)/login_selection');
-=======
     router.push('/(auth)/signup_selection');
->>>>>>> cb58f6e (latest)
   };
 
   const handleGo = async () => {
@@ -65,11 +61,7 @@ export default function Onboarding() {
 
     await AsyncStorage.setItem('appOnboardingComplete', 'true');
     await setOnboardingDone(true);
-<<<<<<< HEAD
-    router.push('/(auth)/login_selection');
-=======
     router.push('/(auth)/signup_selection');
->>>>>>> cb58f6e (latest)
   };
 
   return (

@@ -6,46 +6,16 @@ import { useAuth } from '../../context/authContext';
 
 const SignupSelectionScreen = () => {
   const router = useRouter();
-<<<<<<< HEAD:room-spa-mobile/app/(auth)/login_selection.tsx
-  const { nextScreen } = useLocalSearchParams();
-=======
->>>>>>> cb58f6e (latest):room-spa-mobile/app/(auth)/signup_selection.tsx
   const { setUserRole: setLayoutUserRole } = useUserRole();
   const { setUserRole: setAuthUserRole } = useAuth();
 
   const handleRoleSelection = async (role: string) => {
-<<<<<<< HEAD:room-spa-mobile/app/(auth)/login_selection.tsx
-    // Set the role in both contexts
-    setLayoutUserRole(role);
-    await setAuthUserRole(role);
-    
-    console.log(`Role selected: ${role}, nextScreen: ${nextScreen}`);
-    
-    // Navigate to the appropriate screen based on the nextScreen parameter
-    if (nextScreen === 'signup') {
-      router.replace('/(auth)/signup');
-    } else if (nextScreen === 'login') {
-      router.replace('/(auth)/login');
-    } else if (!nextScreen) {
-      // If no nextScreen param is provided, this means we're coming from login process
-      // Direct to appropriate onboarding based on role
-      if (role.toLowerCase() === 'therapist') {
-        router.replace('/(auth)/therapist_onboarding');
-      } else {
-        router.replace('/(auth)/customer_onboarding');
-      }
-    } else {
-      // Default fallback
-      router.replace('/(auth)/login');
-    }
-=======
     setLayoutUserRole(role);
     await setAuthUserRole(role);
     
     console.log(`Role selected: ${role}}`);
      
     router.replace('/(auth)/welcome_screen');
->>>>>>> cb58f6e (latest):room-spa-mobile/app/(auth)/signup_selection.tsx
   };
 
   return (

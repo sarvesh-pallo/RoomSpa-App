@@ -4,7 +4,6 @@ import { getAuthToken, storeTokens, clearAuthTokens } from './storageService';
 export class TokenManager {
   private static instance: TokenManager;
   private currentToken: string | null = null;
-  private refreshToken: string | null = null;
   private refreshTimer: NodeJS.Timeout | null = null;
   private isRefreshing: boolean = false;
 
@@ -67,13 +66,9 @@ export class TokenManager {
         if (isValid && !forceRefresh) {
           this.currentToken = token;
           return { isValid: true, token };
-        }
-
-
-        const result = await refreshAccessToken();
+        }        const result = await refreshAccessToken();
         if (result.success && result.access_token) {
           this.currentToken = result.access_token;
-          this.refreshToken = result.refresh_token || null;
           await storeTokens(result.access_token, result.refresh_token || '');
           return { isValid: true, token: result.access_token };
         }

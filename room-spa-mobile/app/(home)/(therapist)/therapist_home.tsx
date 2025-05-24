@@ -86,8 +86,7 @@ const TherapistHome = () => {
                 [{ text: 'OK' }]
             );
         }
-    }, [params.showCongrats]);
-
+    }, [params.showCongrats]);    
     const onRefresh = async () => {
         setRefreshing(true);
         await fetchProfile();
@@ -95,6 +94,7 @@ const TherapistHome = () => {
     };
 
     const toggleSidebar = () => {
+        console.log('Toggle sidebar:', !isSidebarOpen);
         setIsSidebarOpen(!isSidebarOpen);
     };
 
@@ -107,10 +107,12 @@ const TherapistHome = () => {
     }
 
     return (
-        <View className="flex-1 bg-white">
-
-            <View className="px-4 pt-12 pb-2 flex-row items-center justify-between">
-                <TouchableOpacity onPress={toggleSidebar}>
+        <View className="flex-1 bg-white">            
+        <View className="px-4 pt-12 pb-2 flex-row items-center justify-between">
+                <TouchableOpacity 
+                    onPress={toggleSidebar}
+                    activeOpacity={0.7}
+                >
                     <Ionicons name="menu" size={24} color="#333" />
                 </TouchableOpacity>
 
@@ -221,7 +223,7 @@ const TherapistHome = () => {
                         </TouchableOpacity>
                     </View>
                 ))}
-            </ScrollView>
+            </ScrollView>            
             <TherapistBottomTabBar />
             <TherapistSidebarMenu
                 isVisible={isSidebarOpen}
@@ -229,7 +231,7 @@ const TherapistHome = () => {
                 profile={{
                     name: profile?.user?.name || userData?.name || '',
                     profilePicture: profile?.pictures?.profile_picture || userData?.profileImage
-                }}
+                                }}
             />
         </View>
     );
