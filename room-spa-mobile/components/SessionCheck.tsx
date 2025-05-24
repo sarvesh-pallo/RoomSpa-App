@@ -7,8 +7,13 @@ interface SessionCheckProps {
   children: React.ReactNode;
 }
 
+<<<<<<< HEAD
 // This component checks the authentication and onboarding status
 // and redirects users to the appropriate screens
+=======
+
+
+>>>>>>> cb58f6e (latest)
 const SessionCheck: React.FC<SessionCheckProps> = ({ children }) => {
   const router = useRouter();
   const { isOnboardingDone, userData } = useAuth();
@@ -22,6 +27,7 @@ const SessionCheck: React.FC<SessionCheckProps> = ({ children }) => {
   const checkSession = async () => {
     try {
       console.log("Starting session check...");
+<<<<<<< HEAD
       // In a real app, here you would:
       // 1. Check if the user has a valid token stored
       // 2. Validate the token with your API
@@ -30,16 +36,30 @@ const SessionCheck: React.FC<SessionCheckProps> = ({ children }) => {
       // For demo purposes, we'll simulate an API call with a timeout
       setTimeout(() => {
         // Check if we have user data - in a real app this would be from secure storage
+=======
+      
+
+      setTimeout(() => {
+
+>>>>>>> cb58f6e (latest)
         const isAuthenticated = userData && Object.keys(userData).length > 0;
         
         console.log("Authentication check:", { isAuthenticated, userData, isOnboardingDone });
         
         if (!isAuthenticated) {
+<<<<<<< HEAD
           // User is not authenticated, redirect to onboarding
           console.log("Redirecting to onboarding...");
           router.replace('/onboarding');
         } else if (!isOnboardingDone) {
           // User is authenticated but hasn't completed onboarding
+=======
+
+          console.log("Redirecting to onboarding...");
+          router.replace('/onboarding');
+        } else if (!isOnboardingDone) {
+
+>>>>>>> cb58f6e (latest)
           const userRole = userData?.therapistData ? 'Therapist' : 'Customer';
           console.log("Redirecting to role-specific onboarding:", userRole);
           
@@ -49,7 +69,11 @@ const SessionCheck: React.FC<SessionCheckProps> = ({ children }) => {
             router.replace('/(auth)/therapist_onboarding');
           }
         } else {
+<<<<<<< HEAD
           // User is authenticated and has completed onboarding
+=======
+
+>>>>>>> cb58f6e (latest)
           console.log("Redirecting to home...");
           router.replace('/(home)/home');
         }
@@ -59,7 +83,11 @@ const SessionCheck: React.FC<SessionCheckProps> = ({ children }) => {
     } catch (error) {
       console.error('Error checking session:', error);
       setError('Failed to check authentication status');
+<<<<<<< HEAD
       // On error, default to onboarding after a delay
+=======
+
+>>>>>>> cb58f6e (latest)
       setTimeout(() => {
         router.replace('/onboarding');
         setChecking(false);

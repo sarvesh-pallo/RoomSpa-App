@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState } from 'react';
 import { Stack } from 'expo-router';
 
-// Create context for user role
+
 export const UserRoleContext = createContext<{
   userRole: string | null;
   setUserRole: (role: string) => void;
@@ -10,7 +10,7 @@ export const UserRoleContext = createContext<{
   setUserRole: () => {},
 });
 
-// Custom hook to use user role
+
 export const useUserRole = () => useContext(UserRoleContext);
 
 export default function AuthLayout() {
@@ -20,7 +20,7 @@ export default function AuthLayout() {
     <UserRoleContext.Provider value={{ userRole, setUserRole }}>
       <Stack>
         <Stack.Screen 
-          name="login_selection"
+          name="signup_selection"
           options={{ headerShown: false }}
         />
         <Stack.Screen 
