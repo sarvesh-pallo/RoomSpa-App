@@ -10,7 +10,6 @@ import {
 import { registerUser, verifyEmail, loginUser, getIsoFromCallingCode, getCountryNameFromCallingCode } from '../services/authService';
 import { refreshAccessToken as refreshTokenService, verifyToken, initializeAuth } from '../services/tokenService';
 import { TokenManager } from '../services/tokenManager';
-import { verifyAndRefreshToken } from '../services/authUtils';
 import { API_BASE_URL } from '@env';
 
 interface Country {
@@ -31,10 +30,10 @@ interface TherapistData {
   address?: string;
   serviceRadius?: string;
   pictures?: {
-    profilePicture: string | null;
-    additionalPictures: (string | null)[];
+    profile_picture: string | null;
+    more_pictures: (string | null)[];
     certificate: string | null;
-    nationalId: string | null;
+    national_id: string | null;
   };  services?: Record<string, number>;
   bankDetails?: {
     bank_name: string;
@@ -685,24 +684,66 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
       return null;
     }
     return token;
-  };
-
-  const checkTherapistOnboardingStatus = async (): Promise<boolean> => {
+  };  const checkTherapistOnboardingStatus = async (): Promise<boolean> => {
     if (!authToken || userRole?.toLowerCase() !== 'therapist') {
       return false;
     }
 
     try {
+      console.log('Checking therapist onboarding status...');
+      
+
+      const onboardingStatus = await getOnboardingState();
+      console.log('Onboarding status from storage:', onboardingStatus);
+      
+      if (onboardingStatus === true) {
+        console.log('Onboarding status from storage: done - using cached value');
+        await setOnboardingDone(true);
+        return true;
+      }
+      
       const tokenManager = TokenManager.getInstance();
       const validationResult = await tokenManager.validateAndRefreshToken();
       
       if (!validationResult.isValid || !validationResult.token) {
+        console.error('Token validation failed in checkTherapistOnboardingStatus');
         return false;
       }
 
       const token = validationResult.token;
 
-      const [locationResponse, picturesResponse] = await Promise.all([
+
+      const profileResponse = await fetch(`${API_BASE_URL}/therapist/profile/`, {
+        headers: {
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        }
+      });
+
+      if (profileResponse.ok) {
+        const profileData = await profileResponse.json();
+        console.log('Therapist profile data:', profileData);
+        
+
+        if (profileData.is_onboarding_required === false) {
+          console.log('API indicates onboarding is not required');
+          await setOnboardingDone(true);
+          return true;
+        }
+        
+
+        if (profileData.is_onboarding_required === true) {
+          console.log('API explicitly confirms onboarding is required');
+          await setOnboardingDone(false);
+          return false;
+        }
+      }
+      
+     
+      
+      console.log('Checking therapist endpoints for existing data...');
+      
+      const [locationResponse, picturesResponse, servicesResponse] = await Promise.all([
         fetch(`${API_BASE_URL}/therapist/location/`, {
           headers: {
             'Accept': 'application/json',
@@ -714,15 +755,23 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
             'Accept': 'application/json',
             'Authorization': `Bearer ${token}`,
           }
+        }),
+        fetch(`${API_BASE_URL}/therapist/services/`, {
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          }
         })
       ]);
 
       let locationData;
       let picturesData;
+      let servicesData;
       
       try {
         if (locationResponse.ok) {
           locationData = await locationResponse.json();
+          console.log('Location data found:', !!locationData);
         }
       } catch (e) {
         console.error('Error parsing location response:', e);
@@ -731,22 +780,30 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
       try {
         if (picturesResponse.ok) {
           picturesData = await picturesResponse.json();
+          console.log('Pictures data found:', !!picturesData);
         }
       } catch (e) {
         console.error('Error parsing pictures response:', e);
       }
+      
+      try {
+        if (servicesResponse.ok) {
+          servicesData = await servicesResponse.json();
+          console.log('Services data found:', !!servicesData);
+        }
+      } catch (e) {
+        console.error('Error parsing services response:', e);
+      }
 
       const isLocationComplete = locationData && Object.keys(locationData).length > 0;
       const isPicturesComplete = picturesData && Object.keys(picturesData).length > 0;
+      const isServicesComplete = servicesData && Object.keys(servicesData).length > 0;
       
-      const isOnboardingComplete = isLocationComplete && isPicturesComplete;
+
+      const isOnboardingComplete = isLocationComplete && isPicturesComplete && isServicesComplete;
+      console.log('Onboarding completion based on data check:', isOnboardingComplete);
       
-      if (!isOnboardingComplete) {
-        await setOnboardingDone(false);
-      } else {
-        await setOnboardingDone(true);
-      }
-      
+      await setOnboardingDone(isOnboardingComplete);
       return isOnboardingComplete;
     } catch (error) {
       console.error('Error checking therapist onboarding status:', error);

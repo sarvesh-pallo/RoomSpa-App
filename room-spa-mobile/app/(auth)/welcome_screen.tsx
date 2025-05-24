@@ -8,18 +8,11 @@ const WelcomeScreen = () => {
 
   const handleNavigationWithRoleSelection = (nextScreen: string) => {
 
-<<<<<<< HEAD
-    router.push({
-      pathname: '/(auth)/login_selection',
-      params: { nextScreen }
-    });
-=======
     if (nextScreen === 'signup') {
       router.replace('/(auth)/signup');
     } else if (nextScreen === 'login') {
       router.replace('/(auth)/login');
     }
->>>>>>> cb58f6e (latest)
   };
 
   return (

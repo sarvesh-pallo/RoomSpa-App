@@ -1,12 +1,4 @@
 import React, { useEffect, useState, useRef } from 'react';
-<<<<<<< HEAD
-import { View, Text, TextInput, TouchableOpacity, Modal, Image, ActivityIndicator, StatusBar as RNStatusBar, Platform, StyleSheet, FlatList, ScrollView } from 'react-native';
-import { useAuth } from '../../context/authContext';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import * as Location from 'expo-location';
-=======
 import { View, Text, TextInput, TouchableOpacity, Modal, Image, ActivityIndicator, StatusBar as RNStatusBar, Platform, FlatList, ScrollView } from 'react-native';
 import { useAuth } from '../../context/authContext';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -15,7 +7,6 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import BottomTabBar from '../../components/BottomTabBar';
 import SidebarMenu from '../../components/SidebarMenu';
->>>>>>> cb58f6e (latest)
 
 let MapView: any;
 let Marker: any;
@@ -58,8 +49,6 @@ interface Service {
   currency: string;
 }
 
-<<<<<<< HEAD
-=======
 interface RecentPlace {
   id: string;
   name: string;
@@ -90,7 +79,6 @@ interface TimeSlot {
   selected: boolean;
 }
 
->>>>>>> cb58f6e (latest)
 const massageServices: Service[] = [
   {
     id: '1',
@@ -168,11 +156,7 @@ const mockServiceProviders = [
     rating: 4.9,
     image: require('../../assets/images/auth/therapist.png'),
     latitude: 30.7333,
-<<<<<<< HEAD
-    longitude: 76.7794, // Chandigarh
-=======
     longitude: 76.7794,
->>>>>>> cb58f6e (latest)
   },
   {
     id: '2',
@@ -183,11 +167,7 @@ const mockServiceProviders = [
     rating: 4.7,
     image: require('../../assets/images/auth/therapist.png'),
     latitude: 31.6340,
-<<<<<<< HEAD
-    longitude: 74.8723, // Amritsar
-=======
     longitude: 74.8723,
->>>>>>> cb58f6e (latest)
   },
   {
     id: '3',
@@ -198,11 +178,7 @@ const mockServiceProviders = [
     rating: 4.8,
     image: require('../../assets/images/auth/therapist.png'),
     latitude: 30.9010,
-<<<<<<< HEAD
-    longitude: 75.8573, // Ludhiana
-=======
     longitude: 75.8573,
->>>>>>> cb58f6e (latest)
   },
   {
     id: '4',
@@ -213,11 +189,7 @@ const mockServiceProviders = [
     rating: 4.6,
     image: require('../../assets/images/auth/therapist.png'),
     latitude: 30.3398,
-<<<<<<< HEAD
-    longitude: 76.3869, // Patiala
-=======
     longitude: 76.3869,
->>>>>>> cb58f6e (latest)
   },
   {
     id: '5',
@@ -228,11 +200,7 @@ const mockServiceProviders = [
     rating: 4.9,
     image: require('../../assets/images/auth/therapist.png'),
     latitude: 31.3260,
-<<<<<<< HEAD
-    longitude: 75.5762, // Jalandhar
-=======
     longitude: 75.5762,
->>>>>>> cb58f6e (latest)
   },
   {
     id: '6',
@@ -242,13 +210,8 @@ const mockServiceProviders = [
     time: '12mins away',
     rating: 4.5,
     image: require('../../assets/images/auth/therapist.png'),
-<<<<<<< HEAD
-    latitude: 30.2110, 
-    longitude: 74.9455, // Bathinda
-=======
     latitude: 30.2110,
     longitude: 74.9455,
->>>>>>> cb58f6e (latest)
   },
   {
     id: '7',
@@ -259,15 +222,6 @@ const mockServiceProviders = [
     rating: 4.8,
     image: require('../../assets/images/auth/therapist.png'),
     latitude: 31.1471,
-<<<<<<< HEAD
-    longitude: 75.3412, // Hoshiarpur
-  },
-];
-
-export default function Home() {
-  const { userData } = useAuth();
-  const router = useRouter();
-=======
     longitude: 75.3412,
   },
 ];
@@ -301,35 +255,22 @@ const recentPlaces: RecentPlace[] = [
 
 export default function Home() {
   const { userData } = useAuth(); const router = useRouter();
->>>>>>> cb58f6e (latest)
   const params = useLocalSearchParams();
   const [showCongratulationsModal, setShowCongratulationsModal] = useState<boolean>(!!params.showCongrats);
   const [serviceProviders] = useState<ServiceProvider[]>(mockServiceProviders);
   const [loading, setLoading] = useState<boolean>(true);
-<<<<<<< HEAD
-=======
   const [isLocationLoading, setIsLocationLoading] = useState<boolean>(false);
->>>>>>> cb58f6e (latest)
   const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showInfoModal, setShowInfoModal] = useState<boolean>(false);
   const [activeProvider, setActiveProvider] = useState<ServiceProvider | null>(null);
   const [location, setLocation] = useState<LocationData>({
-<<<<<<< HEAD
-    latitude: 30.7333, // Default to Chandigarh, Punjab
-=======
     latitude: 30.7333,
->>>>>>> cb58f6e (latest)
     longitude: 76.7794,
     latitudeDelta: 0.0922,
     longitudeDelta: 0.0421,
   });
   const mapRef = useRef<any>(null);
-<<<<<<< HEAD
-  
-=======
-
->>>>>>> cb58f6e (latest)
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isSearchFocused, setIsSearchFocused] = useState<boolean>(false);
   const [isSearchModalVisible, setIsSearchModalVisible] = useState<boolean>(false);
@@ -337,18 +278,6 @@ export default function Home() {
   const [hasSearched, setHasSearched] = useState<boolean>(false);
   const [recentSearches] = useState<string[]>(['Thai Massage', 'Aromatherapy', 'Foot Massage']);
   const [popularSearches] = useState<string[]>(['Oil Massage', 'Thai Massage', 'Foot Massage', 'Aromatherapy']);
-<<<<<<< HEAD
-
-
-  useEffect(() => {
-    if (userData?.role === 'therapist') {
-      router.replace('/(home)/therapist_home');
-      return;
-    }
-  }, [userData]);
-
-  useEffect(() => {
-=======
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [isAddressModalVisible, setIsAddressModalVisible] = useState<boolean>(false);
   const [isConfirmLocationModalVisible, setIsConfirmLocationModalVisible] = useState<boolean>(false);
@@ -417,7 +346,6 @@ export default function Home() {
       return;
     }
   }, [userData]); useEffect(() => {
->>>>>>> cb58f6e (latest)
     (async () => {
       let { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
@@ -425,37 +353,6 @@ export default function Home() {
         return;
       }
 
-<<<<<<< HEAD
-      let currentLocation = await Location.getCurrentPositionAsync({});
-      const newRegion = {
-        latitude: currentLocation.coords.latitude,
-        longitude: currentLocation.coords.longitude,
-        latitudeDelta: 0.0922,
-        longitudeDelta: 0.0421,
-      };
-      setLocation(newRegion);
-
-      Location.watchPositionAsync(
-        {
-          accuracy: Location.Accuracy.High,
-          timeInterval: 1000,
-          distanceInterval: 10,
-        },
-        (newLocation) => {
-          const region = {
-            latitude: newLocation.coords.latitude,
-            longitude: newLocation.coords.longitude,
-            latitudeDelta: 0.0922,
-            longitudeDelta: 0.0421,
-          };
-          setLocation(region);
-        }
-      );
-
-      setTimeout(() => {
-        setLoading(false);
-      }, 1000);
-=======
       try {
         setIsLocationLoading(true);
 
@@ -534,7 +431,6 @@ export default function Home() {
 
         setIsLocationLoading(false);
       }
->>>>>>> cb58f6e (latest)
     })();
   }, []);
 
@@ -544,8 +440,6 @@ export default function Home() {
     }
   }, [params]);
 
-<<<<<<< HEAD
-=======
   useEffect(() => {
     if (!isTimeSlotModalVisible) {
       setShowFromDropdown(false);
@@ -553,7 +447,6 @@ export default function Home() {
     }
   }, [isTimeSlotModalVisible]);
 
->>>>>>> cb58f6e (latest)
   const centerOnUser = () => {
     if (Platform.OS !== 'web' && mapRef.current) {
       mapRef.current?.animateToRegion(location, 1000);
@@ -576,19 +469,11 @@ export default function Home() {
         </View>
       );
     }
-<<<<<<< HEAD
-    
-    return (
-      <MapView
-        ref={mapRef}
-        style={{flex: 1}}
-=======
 
     return (
       <MapView
         ref={mapRef}
         style={{ flex: 1 }}
->>>>>>> cb58f6e (latest)
         provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
         showsUserLocation
         showsMyLocationButton={false}
@@ -604,11 +489,7 @@ export default function Home() {
             onPress={() => handleMarkerPress(provider)}
             image={require('../../assets/images/marker.png')}
           >
-<<<<<<< HEAD
-          </Marker>          
-=======
           </Marker>
->>>>>>> cb58f6e (latest)
         ))}
       </MapView>
     );
@@ -616,27 +497,10 @@ export default function Home() {
 
   const handleSearch = () => {
     setHasSearched(true);
-<<<<<<< HEAD
-    
-=======
-
->>>>>>> cb58f6e (latest)
     if (!searchQuery.trim()) {
       setSearchResults([]);
       return;
     }
-<<<<<<< HEAD
-    
-    const query = searchQuery.toLowerCase().trim();
-    const results = massageServices.filter(service => 
-      service.name.toLowerCase().includes(query) || 
-      service.description.toLowerCase().includes(query)
-    );
-    
-    setSearchResults(results);
-  };
-  
-=======
 
     const query = searchQuery.toLowerCase().trim();
     const results = massageServices.filter(service =>
@@ -647,7 +511,6 @@ export default function Home() {
     setSearchResults(results);
   };
 
->>>>>>> cb58f6e (latest)
   const clearSearch = () => {
     setSearchQuery('');
     setSearchResults([]);
@@ -657,31 +520,13 @@ export default function Home() {
 
   const handleSearchButtonPress = () => {
     setIsSearchModalVisible(true);
-<<<<<<< HEAD
-    setSearchResults(massageServices); 
-=======
     setSearchResults(massageServices);
->>>>>>> cb58f6e (latest)
     setHasSearched(false);
   };
 
   const handleSearchItemPress = (searchTerm: string) => {
     setSearchQuery(searchTerm);
     setHasSearched(true);
-<<<<<<< HEAD
-    
-    const query = searchTerm.toLowerCase().trim();
-    const results = massageServices.filter(service => 
-      service.name.toLowerCase().includes(query) || 
-      service.description.toLowerCase().includes(query)
-    );
-    
-    setSearchResults(results);
-  };
-  
-  const renderServiceItem = ({ item }: { item: Service }) => (
-    <View className="flex-row items-center py-4 border-b border-gray-100">
-=======
 
     const query = searchTerm.toLowerCase().trim();
     const results = massageServices.filter(service =>
@@ -848,7 +693,6 @@ export default function Home() {
       className="flex-row items-center py-4 border-b border-gray-100"
       onPress={() => handleServicePress(item)}
     >
->>>>>>> cb58f6e (latest)
       <View className="h-6 w-6 mr-2">
         <Ionicons name="time-outline" size={20} color="#333" />
       </View>
@@ -861,15 +705,9 @@ export default function Home() {
       <Text className="text-base font-medium">
         {item.currency} {item.price}
       </Text>
-<<<<<<< HEAD
-    </View>
-  );
-  
-=======
     </TouchableOpacity>
   );
 
->>>>>>> cb58f6e (latest)
   const renderServicesList = () => (
     <View className="flex-1 bg-white px-4 pt-4">
       <View className="flex-row justify-between items-center mb-4">
@@ -883,17 +721,6 @@ export default function Home() {
       />
     </View>
   );
-<<<<<<< HEAD
-  
-  const renderNotFound = () => (
-    <View className="flex-1 bg-white items-center justify-center px-8">
-      <View className="items-center">
-        <Image 
-          source={require('../../assets/images/no-data-found.png')} 
-          className="w-60 h-60 mb-4" 
-          resizeMode="contain"
-        />
-=======
 
   const renderNotFound = () => (
     <View className="flex-1 bg-white items-center justify-center px-8">
@@ -905,7 +732,6 @@ export default function Home() {
             resizeMode="contain"
           />
         </View>
->>>>>>> cb58f6e (latest)
         <Text className="text-xl font-bold mb-2">Not Found</Text>
         <Text className="text-gray-500 text-center mb-6">
           Sorry, the keyword you entered cannot be found, please check again or search with another keyword
@@ -924,27 +750,16 @@ export default function Home() {
       <View className="flex-1 bg-white pt-10">
         <View className="px-4 mb-4">
           <View className="flex-row items-center mb-4">
-<<<<<<< HEAD
-            <TouchableOpacity onPress={() => setIsSearchModalVisible(false)} className="pr-3">
-              <Ionicons name="arrow-back" size={24} color="#333" />
-            </TouchableOpacity>
-            <View className="flex-1 flex-row items-center border border-gray-300 rounded-lg px-3 py-2 bg-gray-50">
-              <Ionicons name="search" size={18} color="gray" />
-=======
             <View className="flex-1 flex-row items-center border border-gray-300 rounded-lg px-3 py-3 bg-[#FCF4FF]">
               <Ionicons name="location" size={18} color="gray" />
->>>>>>> cb58f6e (latest)
               <TextInput
                 placeholder="What services you want"
                 className="flex-1 py-1 px-2 text-base"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 autoFocus
-<<<<<<< HEAD
-=======
                 onFocus={() => setIsSearchModalVisible(true)}
                 onSubmitEditing={handleSearch}
->>>>>>> cb58f6e (latest)
               />
               {searchQuery ? (
                 <TouchableOpacity onPress={clearSearch}>
@@ -952,57 +767,6 @@ export default function Home() {
                 </TouchableOpacity>
               ) : null}
             </View>
-<<<<<<< HEAD
-            <TouchableOpacity 
-              className="bg-primary rounded-lg py-2 px-4 ml-2"
-              onPress={handleSearch}
-            >
-              <Text className="text-white font-semibold">Search</Text>
-            </TouchableOpacity>
-          </View>
-          
-          {hasSearched ? (
-            <View className="mb-2">
-              <Text className="text-base text-primary">
-                Results for "{searchQuery}" 
-                <Text className="text-gray-400"> {searchResults.length} found</Text>
-              </Text>
-            </View>
-          ) : (
-            <>
-              <View className="mb-6">
-                <Text className="text-lg font-bold mb-3">Recent Searches</Text>
-                <View className="flex-row flex-wrap">
-                  {recentSearches.map((item, index) => (
-                    <TouchableOpacity 
-                      key={index} 
-                      className="bg-gray-100 rounded-full py-2 px-4 mr-2 mb-2"
-                      onPress={() => handleSearchItemPress(item)}
-                    >
-                      <Text className="text-gray-800">{item}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-              
-              <View className="mb-6">
-                <Text className="text-lg font-bold mb-3">Popular Searches</Text>
-                <View className="flex-row flex-wrap">
-                  {popularSearches.map((item, index) => (
-                    <TouchableOpacity 
-                      key={index} 
-                      className="bg-gray-100 rounded-full py-2 px-4 mr-2 mb-2"
-                      onPress={() => handleSearchItemPress(item)}
-                    >
-                      <Text className="text-gray-800">{item}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </View>
-              </View>
-              
-              <View className="mb-3">
-                <Text className="text-lg font-bold mb-3">Suggested for You</Text>
-=======
           </View>
 
           {hasSearched ? (
@@ -1016,7 +780,6 @@ export default function Home() {
             <>
               <View className="mb-3">
                 <Text className="text-lg font-bold mb-3">Our Services</Text>
->>>>>>> cb58f6e (latest)
                 <FlatList
                   data={massageServices.slice(0, 4)}
                   keyExtractor={(item) => item.id}
@@ -1027,19 +790,12 @@ export default function Home() {
             </>
           )}
         </View>
-<<<<<<< HEAD
-        
-=======
-
->>>>>>> cb58f6e (latest)
         {hasSearched && (
           searchResults.length > 0 ? renderServicesList() : renderNotFound()
         )}
       </View>
     </Modal>
   );
-<<<<<<< HEAD
-=======
   const cancelLocationFetching = () => {
     if (locationController) {
       locationController.abort();
@@ -1435,16 +1191,10 @@ export default function Home() {
   const toggleSidebar = () => {
     setIsSidebarOpen(!isSidebarOpen);
   };
->>>>>>> cb58f6e (latest)
 
   return (
     <View className="flex-1" style={{ marginTop: RNStatusBar.currentHeight || 0 }}>
       <StatusBar style="dark" />
-<<<<<<< HEAD
-      
-=======
-
->>>>>>> cb58f6e (latest)
       {loading ? (
         <View className="flex-1 justify-center items-center">
           <ActivityIndicator size="large" color="#9E39BF" />
@@ -1453,13 +1203,6 @@ export default function Home() {
       ) : (
         <View className="flex-1">
           <View className="absolute top-0 left-0 right-0 flex-row justify-between py-2 px-4 z-10">
-<<<<<<< HEAD
-            <TouchableOpacity className="w-10 h-10 bg-primary-2 rounded-lg items-center justify-center shadow-sm">
-              <Ionicons name="menu" size={22} color="#333" />
-            </TouchableOpacity>
-            <View className="flex-row">
-              <TouchableOpacity 
-=======
             <TouchableOpacity
               className="w-10 h-10 bg-primary-2 rounded-lg items-center justify-center shadow-sm"
               onPress={toggleSidebar}
@@ -1468,21 +1211,15 @@ export default function Home() {
             </TouchableOpacity>
             <View className="flex-row">
               <TouchableOpacity
->>>>>>> cb58f6e (latest)
                 className="w-10 h-10 bg-primary-2 rounded-lg items-center justify-center shadow-sm mr-3"
                 onPress={handleSearchButtonPress}
               >
                 <Ionicons name="search" size={22} color="#333" />
-<<<<<<< HEAD
-              </TouchableOpacity>
-              <TouchableOpacity className="w-10 h-10 bg-primary-2 rounded-lg items-center justify-center shadow-sm">
-=======
               </TouchableOpacity>              
               <TouchableOpacity
                 className="w-10 h-10 bg-primary-2 rounded-lg items-center justify-center shadow-sm"
                 onPress={() => router.push('/(home)/notification')}
               >
->>>>>>> cb58f6e (latest)
                 <Ionicons name="notifications" size={22} color="#333" />
               </TouchableOpacity>
             </View>
@@ -1491,11 +1228,7 @@ export default function Home() {
           {!isSearchFocused ? (
             <>
               {renderMapOrPlaceholder()}
-<<<<<<< HEAD
-              <TouchableOpacity 
-=======
               <TouchableOpacity
->>>>>>> cb58f6e (latest)
                 className="absolute bottom-[200px] right-5 bg-white p-3 rounded-full shadow-md"
                 onPress={centerOnUser}
               >
@@ -1507,11 +1240,7 @@ export default function Home() {
               {hasSearched && (
                 <View className="px-4 pb-2">
                   <Text className="text-base text-primary">
-<<<<<<< HEAD
-                    Results for "{searchQuery}" 
-=======
                     Results for "{searchQuery}"
->>>>>>> cb58f6e (latest)
                     <Text className="text-gray-400"> {searchResults.length} found</Text>
                   </Text>
                 </View>
@@ -1536,11 +1265,7 @@ export default function Home() {
                     className="flex-1 py-2 px-2 text-base"
                     value={searchQuery}
                     onChangeText={setSearchQuery}
-<<<<<<< HEAD
-                    onFocus={() => setIsSearchFocused(true)}
-=======
                     onFocus={() => setIsSearchModalVisible(true)}
->>>>>>> cb58f6e (latest)
                     onBlur={() => !searchQuery && setIsSearchFocused(false)}
                   />
                   {searchQuery ? (
@@ -1549,11 +1274,7 @@ export default function Home() {
                     </TouchableOpacity>
                   ) : null}
                 </View>
-<<<<<<< HEAD
-                <TouchableOpacity 
-=======
                 <TouchableOpacity
->>>>>>> cb58f6e (latest)
                   className="bg-primary rounded-lg py-3 mt-2 items-center"
                   onPress={handleSearch}
                 >
@@ -1562,50 +1283,6 @@ export default function Home() {
               </View>
             </View>
           )}
-<<<<<<< HEAD
-          
-          {renderSearchModal()}
-        </View>
-      )}
-
-      <View className="flex-row justify-around items-center bg-white py-3 border-t border-gray-200">
-        <TouchableOpacity className="items-center">
-          <Ionicons name="home" size={24} color="#9E39BF" />
-          <Text className="text-xs mt-1 text-primary">Home</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity className="items-center">
-          <Ionicons name="heart-outline" size={24} color="gray" />
-          <Text className="text-xs mt-1 text-gray-500">Services</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity className="items-center -mt-16">
-          <View className="relative flex items-center justify-center">
-            <MaterialCommunityIcons name="hexagon" size={85} color="#9E39BF" />
-            <Ionicons 
-              name="wallet-outline" 
-              size={28} 
-              color="white" 
-              style={{ position: 'absolute' }}
-            />
-          </View>
-          <Text className="text-xs font-bold text-primary">Wallet</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity className="items-center">
-          <Ionicons name="pricetags-outline" size={24} color="gray" />
-          <Text className="text-xs mt-1 text-gray-500">Offer</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity 
-          className="items-center"
-          onPress={() => router.push('/(home)/profile')}
-        >
-          <Ionicons name="person-outline" size={24} color="gray" />
-          <Text className="text-xs mt-1 text-gray-500">Profile</Text>
-        </TouchableOpacity>
-      </View>
-=======
 
           {renderSearchModal()}
           {renderAddressModal()}
@@ -1621,37 +1298,22 @@ export default function Home() {
         isVisible={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
       />
->>>>>>> cb58f6e (latest)
 
       <Modal
         visible={showCongratulationsModal}
         transparent={true}
         animationType="fade"
-<<<<<<< HEAD
-        onRequestClose={() => setShowCongratulationsModal(false)}
-      >
-        <View className="flex-1 justify-center items-center bg-black/50">
-          <View className="bg-white rounded-2xl w-[85%] p-6">
-            <TouchableOpacity 
-              onPress={() => setShowCongratulationsModal(false)}
-=======
         onRequestClose={handleCloseCongratulationsModal}
       >
         <View className="flex-1 justify-center items-center bg-black/50">
           <View className="bg-white rounded-2xl w-[85%] p-6">
             <TouchableOpacity
               onPress={handleCloseCongratulationsModal}
->>>>>>> cb58f6e (latest)
               className="absolute top-3 right-3 z-10"
               activeOpacity={0.7}
             >
               <Ionicons name="close" size={24} color="#888" />
             </TouchableOpacity>
-<<<<<<< HEAD
-            
-=======
-
->>>>>>> cb58f6e (latest)
             <View className="items-center pt-4">
               <View className="w-24 h-24 bg-green-100 rounded-full items-center justify-center mb-6">
                 <View className="w-16 h-16 items-center justify-center">
@@ -1685,15 +1347,9 @@ export default function Home() {
             {activeProvider && (
               <View className="mb-4">
                 <View className="flex-row items-center mb-4">
-<<<<<<< HEAD
-                  <Image 
-                    source={activeProvider.image} 
-                    className="w-20 h-20 rounded-lg" 
-=======
                   <Image
                     source={activeProvider.image}
                     className="w-20 h-20 rounded-lg"
->>>>>>> cb58f6e (latest)
                   />
                   <View className="ml-4 flex-1">
                     <Text className="text-lg font-bold">{activeProvider.name}</Text>

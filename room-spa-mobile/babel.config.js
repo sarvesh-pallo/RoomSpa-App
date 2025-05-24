@@ -4,12 +4,7 @@ module.exports = function (api) {
     presets: [
       ["babel-preset-expo", { jsxImportSource: "nativewind" }],
       "nativewind/babel",
-<<<<<<< HEAD
-    ],
-    plugins: [
-=======
     ],    plugins: [
->>>>>>> cb58f6e (latest)
       ["module:react-native-dotenv", {
         "moduleName": "@env",
         "path": ".env",
@@ -17,12 +12,8 @@ module.exports = function (api) {
         "whitelist": null,
         "safe": false,
         "allowUndefined": true
-<<<<<<< HEAD
-      }]
-=======
       }],
       'react-native-reanimated/plugin'
->>>>>>> cb58f6e (latest)
     ]
   };
 };

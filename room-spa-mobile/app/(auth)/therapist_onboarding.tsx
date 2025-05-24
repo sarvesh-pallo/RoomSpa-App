@@ -361,14 +361,16 @@ const TherapistOnboarding = () => {
                     }
                     throw new Error(uploadResponse.error || 'Failed to upload pictures');
                 }
-            }
-
-
-            setUserData({
+            }            setUserData({
                 ...userData,                
                 therapistData: {
                     ...locationData,
-                    pictures: picturesData,
+                    pictures: {
+                        profile_picture: picturesData.profilePicture,
+                        more_pictures: picturesData.additionalPictures,
+                        certificate: picturesData.certificate,
+                        national_id: picturesData.nationalId
+                    },
                     services: selectedServices.reduce((acc, service) => ({
                         ...acc,
                         [service]: parseFloat(servicePrices[service] || '0')
@@ -381,11 +383,15 @@ const TherapistOnboarding = () => {
                     status: 'pending'
                 }
             });
+            
 
-            setOnboardingDone(true);
+            console.log('Setting onboarding status to complete');
+            await setOnboardingDone(true);
 
+
+            console.log('Redirecting to therapist home');
             router.push({
-                pathname: '/(home)/therapist_home',
+                pathname: '/(home)/(therapist)/therapist_home',
                 params: { showCongrats: 'true' }
             });
             

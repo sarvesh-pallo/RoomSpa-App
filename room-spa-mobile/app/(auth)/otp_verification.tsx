@@ -120,14 +120,14 @@ const OtpVerification = () => {
         Code has been sent to {method === 'email' 
           ? `***** ***${(identifier as string)?.split('@')[0]?.slice(-2)}@${(identifier as string)?.split('@')[1]}` 
           : `***** ***${(identifier as string)?.slice(-2)}`}
-      </Text>
-
-
+      </Text>      
       <View className="flex-row justify-between mt-8">
         {[0, 1, 2, 3, 4, 5].map((index) => (
           <TextInput
             key={index}
-            ref={(ref) => (inputRefs.current[index] = ref)}
+            ref={(ref: TextInput | null) => {
+              inputRefs.current[index] = ref;
+            }}
             className={`h-14 w-14 text-center text-xl font-bold border rounded-lg ${
               error ? 'border-red-500' : 'border-gray-300'
             } bg-gray-50`}
