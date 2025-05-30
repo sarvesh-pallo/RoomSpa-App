@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import BottomTabBar from '../../components/BottomTabBar';
 import SidebarMenu from '../../components/SidebarMenu';
+import { searchTherapists, searchTherapistsBasic, Therapist } from '../../services/therapistSearchService';
 
 let MapView: any;
 let Marker: any;
@@ -28,16 +29,10 @@ interface LocationData {
   longitudeDelta: number;
 }
 
-interface ServiceProvider {
-  id: string;
-  name: string;
-  profession: string;
-  distance: string;
-  time: string;
-  rating: number;
-  image: any;
-  latitude: number;
-  longitude: number;
+interface ServiceProvider extends Therapist {
+  time?: string;
+  rating?: number;
+  profession?: string;
 }
 
 interface Service {
@@ -146,12 +141,15 @@ const massageServices: Service[] = [
   }
 ];
 
-const mockServiceProviders = [
+const mockServiceProviders: ServiceProvider[] = [
   {
-    id: '1',
+    id: 1,
     name: 'Shofie Sen',
+    email: 'shofie@example.com',
+    address: '123 Main St, Chandigarh',
+    distance: 0.8,
+    services: { 'Oil Massage': 500, 'Thai Massage': 600 },
     profession: 'Massage expert',
-    distance: '800m',
     time: '5mins away',
     rating: 4.9,
     image: require('../../assets/images/auth/therapist.png'),
@@ -159,10 +157,13 @@ const mockServiceProviders = [
     longitude: 76.7794,
   },
   {
-    id: '2',
+    id: 2,
     name: 'Ranjit Singh',
+    email: 'ranjit@example.com',
+    address: '456 Park Ave, Amritsar',
+    distance: 1.2,
+    services: { 'Deep Tissue Massage': 700, 'Physical Therapy': 800 },
     profession: 'Physical therapist',
-    distance: '1.2km',
     time: '10mins away',
     rating: 4.7,
     image: require('../../assets/images/auth/therapist.png'),
@@ -170,10 +171,13 @@ const mockServiceProviders = [
     longitude: 74.8723,
   },
   {
-    id: '3',
+    id: 3,
     name: 'Priya Sharma',
+    email: 'priya@example.com',
+    address: '789 Tree Lane, Ludhiana',
+    distance: 0.5,
+    services: { 'Yoga Session': 450, 'Meditation': 400 },
     profession: 'Yoga instructor',
-    distance: '500m',
     time: '3mins away',
     rating: 4.8,
     image: require('../../assets/images/auth/therapist.png'),
@@ -181,10 +185,13 @@ const mockServiceProviders = [
     longitude: 75.8573,
   },
   {
-    id: '4',
+    id: 4,
     name: 'Amit Kapoor',
+    email: 'amit@example.com',
+    address: '101 River Road, Patiala',
+    distance: 0.7,
+    services: { 'Ayurvedic Massage': 550, 'Herbal Treatment': 650 },
     profession: 'Ayurvedic massage',
-    distance: '700m',
     time: '4mins away',
     rating: 4.6,
     image: require('../../assets/images/auth/therapist.png'),
@@ -192,10 +199,13 @@ const mockServiceProviders = [
     longitude: 76.3869,
   },
   {
-    id: '5',
+    id: 5,
     name: 'Neha Gupta',
+    email: 'neha@example.com',
+    address: '202 Hill View, Jalandhar',
+    distance: 0.9,
+    services: { 'Aromatherapy': 600, 'Essential Oil Massage': 650 },
     profession: 'Aromatherapy',
-    distance: '900m',
     time: '6mins away',
     rating: 4.9,
     image: require('../../assets/images/auth/therapist.png'),
@@ -203,10 +213,13 @@ const mockServiceProviders = [
     longitude: 75.5762,
   },
   {
-    id: '6',
+    id: 6,
     name: 'Vikram Mehta',
+    email: 'vikram@example.com',
+    address: '303 Sports Complex, Bathinda',
+    distance: 1.5,
+    services: { 'Sports Massage': 700, 'Recovery Therapy': 750 },
     profession: 'Sports massage',
-    distance: '1.5km',
     time: '12mins away',
     rating: 4.5,
     image: require('../../assets/images/auth/therapist.png'),
@@ -214,10 +227,13 @@ const mockServiceProviders = [
     longitude: 74.9455,
   },
   {
-    id: '7',
+    id: 7,
     name: 'Simran Kaur',
+    email: 'simran@example.com',
+    address: '404 Spa Road, Hoshiarpur',
+    distance: 0.6,
+    services: { 'Hot Stone Therapy': 800, 'Relaxation Massage': 600 },    
     profession: 'Hot stone therapy',
-    distance: '600m',
     time: '4mins away',
     rating: 4.8,
     image: require('../../assets/images/auth/therapist.png'),
@@ -255,12 +271,12 @@ const recentPlaces: RecentPlace[] = [
 
 export default function Home() {
   const { userData } = useAuth(); const router = useRouter();
-  const params = useLocalSearchParams();
-  const [showCongratulationsModal, setShowCongratulationsModal] = useState<boolean>(!!params.showCongrats);
-  const [serviceProviders] = useState<ServiceProvider[]>(mockServiceProviders);
+  const params = useLocalSearchParams();  const [showCongratulationsModal, setShowCongratulationsModal] = useState<boolean>(!!params.showCongrats);
+  const [serviceProviders, setServiceProviders] = useState<ServiceProvider[]>([]);
+  const [isLoadingTherapists, setIsLoadingTherapists] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(true);
   const [isLocationLoading, setIsLocationLoading] = useState<boolean>(false);
-  const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
+  const [selectedProvider, setSelectedProvider] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showInfoModal, setShowInfoModal] = useState<boolean>(false);
   const [activeProvider, setActiveProvider] = useState<ServiceProvider | null>(null);
@@ -324,7 +340,7 @@ export default function Home() {
       id: '2',
       name: 'Oil',
       description: 'Oil Massage',
-      price: 1000,
+      price: 10000,
       currency: 'THB',
       selected: true,
       duration: '60 Min'
@@ -333,19 +349,65 @@ export default function Home() {
       id: '3',
       name: 'Full Body',
       description: 'Oil Massage',
-      price: 1000,
+      price: 10000,
       currency: 'THB',
       selected: false,
       duration: '60 Min'
     }
   ]);
-
   useEffect(() => {
     if (userData?.role === 'therapist') {
       router.replace('/(home)/(therapist)/therapist_home');
       return;
     }
-  }, [userData]); useEffect(() => {
+  }, [userData]); 
+  
+  const fetchTherapistsForMap = async (lat: number, lng: number) => {
+    try {
+      setIsLoadingTherapists(true);
+
+      const defaultServices = ['oil', 'thai', 'foot', 'aromatherapy'];
+      const radius = 10000;
+      
+      const results = await searchTherapistsBasic(lat, lng, defaultServices, radius);
+      
+      const enhancedResults = results.map(therapist => ({
+        ...therapist,
+        time: `${Math.round(therapist.distance * 5)}mins away`,
+        rating: 4.5 + Math.random() * 0.5,
+        profession: getTherapistProfession(Object.keys(therapist.services))
+      }));
+      
+      setServiceProviders(enhancedResults);
+    } catch (error) {
+      console.error('Error fetching therapists for map:', error);
+
+      setServiceProviders(mockServiceProviders);
+    } finally {
+      setIsLoadingTherapists(false);
+    }
+  };
+  
+
+  const getTherapistProfession = (services: string[]): string => {
+    const lowerCaseServices = services.map(s => s.toLowerCase());
+    
+    if (lowerCaseServices.some(s => s.includes('massage') || s.includes('oil'))) {
+      return 'Massage Therapist';
+    } else if (lowerCaseServices.some(s => s.includes('yoga'))) {
+      return 'Yoga Instructor';
+    } else if (lowerCaseServices.some(s => s.includes('physical'))) {
+      return 'Physical Therapist';
+    } else if (lowerCaseServices.some(s => s.includes('aroma') || s.includes('essential'))) {
+      return 'Aromatherapist';
+    } else if (lowerCaseServices.some(s => s.includes('ayurved'))) {
+      return 'Ayurvedic Therapist';
+    } else {
+      return 'Wellness Professional';
+    }
+  };
+  
+  useEffect(() => {
     (async () => {
       let { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
@@ -365,8 +427,12 @@ export default function Home() {
           longitude: currentLocation.coords.longitude,
           latitudeDelta: 0.0922,
           longitudeDelta: 0.0421,
-        };
+        };        
         setLocation(newRegion);
+        
+
+        fetchTherapistsForMap(currentLocation.coords.latitude, currentLocation.coords.longitude);
+        
         try {
           const reverseGeocode = await Location.reverseGeocodeAsync({
             latitude: currentLocation.coords.latitude,
@@ -403,7 +469,7 @@ export default function Home() {
         Location.watchPositionAsync(
           {
             accuracy: Location.Accuracy.High,
-            timeInterval: 1000,
+            timeInterval: 10000,
             distanceInterval: 10,
           },
           (newLocation) => {
@@ -419,7 +485,7 @@ export default function Home() {
 
         setTimeout(() => {
           setLoading(false);
-        }, 1000);
+        }, 10000);
       } catch (error) {
         console.error('Error getting current location:', error);
         setSelectedAddress({
@@ -449,7 +515,7 @@ export default function Home() {
 
   const centerOnUser = () => {
     if (Platform.OS !== 'web' && mapRef.current) {
-      mapRef.current?.animateToRegion(location, 1000);
+      mapRef.current?.animateToRegion(location, 10000);
     }
   };
 
@@ -494,21 +560,50 @@ export default function Home() {
       </MapView>
     );
   };
-
-  const handleSearch = () => {
+  const handleSearch = async () => {
     setHasSearched(true);
+    setIsLoadingTherapists(true);
+    
     if (!searchQuery.trim()) {
       setSearchResults([]);
+      setIsLoadingTherapists(false);
       return;
     }
 
-    const query = searchQuery.toLowerCase().trim();
-    const results = massageServices.filter(service =>
-      service.name.toLowerCase().includes(query) ||
-      service.description.toLowerCase().includes(query)
-    );
+    try {
 
-    setSearchResults(results);
+      const query = searchQuery.toLowerCase().trim();
+      const localResults = massageServices.filter(service =>
+        service.name.toLowerCase().includes(query) ||
+        service.description.toLowerCase().includes(query)
+      );
+      
+      setSearchResults(localResults);
+      
+      const searchTerms = query.split(/[\s,]+/).filter(term => term.length > 2);
+      if (searchTerms.length > 0 && location.latitude && location.longitude) {
+        const radius = 10000; 
+        const therapistResults = await searchTherapistsBasic(
+          location.latitude,
+          location.longitude,
+          searchTerms,
+          radius
+        );
+        
+        const enhancedResults = therapistResults.map(therapist => ({
+          ...therapist,
+          time: `${Math.round(therapist.distance * 5)}mins away`,
+          rating: 4.5 + Math.random() * 0.5,
+          profession: getTherapistProfession(Object.keys(therapist.services))
+        }));
+        
+        setServiceProviders(enhancedResults);
+      }
+    } catch (error) {
+      console.error('Error during search:', error);
+    } finally {
+      setIsLoadingTherapists(false);
+    }
   };
 
   const clearSearch = () => {
@@ -523,18 +618,48 @@ export default function Home() {
     setSearchResults(massageServices);
     setHasSearched(false);
   };
-
-  const handleSearchItemPress = (searchTerm: string) => {
+  const handleSearchItemPress = async (searchTerm: string) => {
     setSearchQuery(searchTerm);
     setHasSearched(true);
+    setIsLoadingTherapists(true);    try {
+      const query = searchTerm.toLowerCase().trim();
+      const localResults = massageServices.filter(service =>
+        service.name.toLowerCase().includes(query) ||
+        service.description.toLowerCase().includes(query)
+      );
+      
+      setSearchResults(localResults);
+      
 
-    const query = searchTerm.toLowerCase().trim();
-    const results = massageServices.filter(service =>
-      service.name.toLowerCase().includes(query) ||
-      service.description.toLowerCase().includes(query)
-    );
+      if (location.latitude && location.longitude) {
 
-    setSearchResults(results);
+        const serviceTerms = query.split(/[\s,]+/).filter(term => term.length > 2);
+        
+        if (serviceTerms.length > 0) {
+          const radius = 10000; 
+          const therapistResults = await searchTherapistsBasic(
+            location.latitude,
+            location.longitude,
+            serviceTerms,
+            radius
+          );
+          
+
+          const enhancedResults = therapistResults.map(therapist => ({
+            ...therapist,
+            time: `${Math.round(therapist.distance * 5)}mins away`,
+            rating: 4.5 + Math.random() * 0.5,
+            profession: getTherapistProfession(Object.keys(therapist.services))
+          }));
+          
+          setServiceProviders(enhancedResults);
+        }
+      }
+    } catch (error) {
+      console.error('Error during search item selection:', error);
+    } finally {
+      setIsLoadingTherapists(false);
+    }
   };
 
   const handleServicePress = (service: Service) => {
@@ -642,15 +767,42 @@ export default function Home() {
     return availableServices
       .filter(service => service.selected)
       .reduce((total, service) => total + service.price, 0);
-  }; const handleConfirmDurationAndServices = () => {
-
+  };  const handleConfirmDurationAndServices = () => {    
     setIsTimeSlotModalVisible(false);
-
-
     setIsSearchModalVisible(false);
 
+    const selectedServicesList = availableServices
+      .filter(service => service.selected)
+      .map(service => ({
+        id: service.id,
+        name: service.name,
+        description: service.description,
+        price: service.price,
+        currency: service.currency,
+        duration: service.duration
+      }));
+    
 
-    router.push('/(home)/finding_therapist');
+      const searchRadius = 10000;
+    
+
+      const timeSlotFrom = fromTime;
+      const timeSlotTo = toTime;
+    
+
+      router.push({
+      pathname: '/(home)/finding_therapist',
+      params: {
+        services: JSON.stringify(selectedServicesList),
+        total: calculateTotal().toString(),
+        latitude: location.latitude.toString(),
+        longitude: location.longitude.toString(),
+        radius: searchRadius.toString(),
+        fromTime: timeSlotFrom,
+        toTime: timeSlotTo,
+        selectedDate: selectedDate
+      }
+    });
   };
 
   const handleTimeSlotSelect = (id: string) => {
@@ -704,8 +856,8 @@ export default function Home() {
       </View>
       <Text className="text-base font-medium">
         {item.currency} {item.price}
-      </Text>
-    </TouchableOpacity>
+      </Text>    
+      </TouchableOpacity>
   );
 
   const renderServicesList = () => (
@@ -767,14 +919,17 @@ export default function Home() {
                 </TouchableOpacity>
               ) : null}
             </View>
-          </View>
-
-          {hasSearched ? (
+          </View>          {hasSearched ? (
             <View className="mb-2 flex-row items-center justify-between">
               <Text className="text-base font-bold text-gray-800">
                 Results for <Text className='text-primary font-bold'>"{searchQuery}" </Text>
               </Text>
-              <Text className="font-bold text-primary"> {searchResults.length} found</Text>
+              <View className="flex-row items-center">
+                {isLoadingTherapists && (
+                  <ActivityIndicator size="small" color="#9E39BF" style={{ marginRight: 8 }} />
+                )}
+                <Text className="font-bold text-primary"> {searchResults.length} found</Text>
+              </View>
             </View>
           ) : (
             <>
@@ -1223,9 +1378,7 @@ export default function Home() {
                 <Ionicons name="notifications" size={22} color="#333" />
               </TouchableOpacity>
             </View>
-          </View>
-
-          {!isSearchFocused ? (
+          </View>          {!isSearchFocused ? (
             <>
               {renderMapOrPlaceholder()}
               <TouchableOpacity
@@ -1234,6 +1387,13 @@ export default function Home() {
               >
                 <Ionicons name="locate" size={24} color="black" />
               </TouchableOpacity>
+              
+              {isLoadingTherapists && (
+                <View className="absolute top-16 right-5 bg-white p-2 rounded-lg shadow-md">
+                  <ActivityIndicator size="small" color="#9E39BF" />
+                  <Text className="text-xs mt-1">Loading therapists...</Text>
+                </View>
+              )}
             </>
           ) : (
             <View className="flex-1 bg-white pt-16">
@@ -1345,15 +1505,14 @@ export default function Home() {
             </View>
 
             {activeProvider && (
-              <View className="mb-4">
-                <View className="flex-row items-center mb-4">
+              <View className="mb-4">                <View className="flex-row items-center mb-4">
                   <Image
-                    source={activeProvider.image}
+                    source={typeof activeProvider.image === 'string' ? { uri: activeProvider.image } : activeProvider.image}
                     className="w-20 h-20 rounded-lg"
                   />
                   <View className="ml-4 flex-1">
                     <Text className="text-lg font-bold">{activeProvider.name}</Text>
-                    <Text className="text-gray-600">{activeProvider.profession}</Text>
+                    <Text className="text-gray-600">{activeProvider.profession || ''}</Text>
                     <View className="flex-row items-center mt-1">
                       <Ionicons name="star" size={16} color="#FFCC00" />
                       <Text className="ml-1 font-medium">{activeProvider.rating}</Text>
@@ -1366,9 +1525,8 @@ export default function Home() {
                 </View>
 
                 <View className="border-t border-gray-200 pt-4 mb-4">
-                  <Text className="text-lg font-semibold mb-2">About</Text>
-                  <Text className="text-gray-600 mb-4">
-                    Experienced {activeProvider.profession.toLowerCase()} with over 5 years of professional experience. Specialized in various techniques to provide relaxation and therapeutic benefits.
+                  <Text className="text-lg font-semibold mb-2">About</Text>                  <Text className="text-gray-600 mb-4">
+                    Experienced {(activeProvider.profession || 'therapist').toLowerCase()} with over 5 years of professional experience. Specialized in various techniques to provide relaxation and therapeutic benefits.
                   </Text>
                 </View>
 

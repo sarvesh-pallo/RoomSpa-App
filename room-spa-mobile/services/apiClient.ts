@@ -37,22 +37,30 @@ interface RefreshTokenResponse {
 let isRedirectingToLogin = false;
 
 export const redirectToLogin = () => {
-  if (isRedirectingToLogin) return;
+  if (isRedirectingToLogin) {
+    console.log('Already redirecting to login, skipping duplicate redirect');
+    return;
+  }
   isRedirectingToLogin = true;
+  
+  console.log('Redirecting to login due to authentication error');
   
   Alert.alert(
     "Authentication Error",
-    "Your session has expired or you don't have permission to access this resource. Please log in again.",
+    "Your session has expired. Please log in again.",
     [
       {
         text: "OK",
         onPress: async () => {
           try {
+            console.log('Clearing authentication tokens');
             await clearAuthTokens();
+            console.log('Tokens cleared, navigating to login screen');
+            router.replace("/(auth)/login");
           } catch (error) {
             console.error("Error clearing tokens:", error);
+            router.replace("/(auth)/login");
           } finally {
-            router.replace("/(auth)/signup_selection");
             setTimeout(() => {
               isRedirectingToLogin = false;
             }, 1000);
@@ -157,6 +165,7 @@ export const apiRequestWithRefresh = async (
     
     if (!token) {
       token = (await getAuthToken()) ?? undefined;
+      console.log(`Using token from storage for ${method} request to ${url}`);
     }
     
     const headers: Record<string, string> = {
@@ -166,6 +175,9 @@ export const apiRequestWithRefresh = async (
     
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
+      console.log(`Adding Authorization header for ${method} request to ${url}`);
+    } else {
+      console.warn(`No token available for ${method} request to ${url}`);
     }
     
     const controller = new AbortController();
@@ -181,20 +193,25 @@ export const apiRequestWithRefresh = async (
       requestOptions.body = JSON.stringify(data);
     }
     
+    console.log(`Sending ${method} request to ${url}`);
     const response = await fetch(url, requestOptions);
     clearTimeout(timeoutId);
 
+    console.log(`Response status: ${response.status} for ${method} request to ${url}`);
 
     if (response.status === 401 && retryCount === 0) {
+      console.log(`Received 401 for ${url}, attempting token validation`);
       const tokenValid = await verifyToken(token!);
+      
       if (!tokenValid) {
-
+        console.log('Token validation failed, attempting refresh');
         const refreshResult = await refreshTokenService();
+        
         if (refreshResult.success && refreshResult.access_token) {
-
+          console.log('Token refreshed successfully, retrying request');
           return apiRequestWithRefresh(url, method, data, refreshResult.access_token, retryCount + 1);
         } else {
-
+          console.log('Token refresh failed, redirecting to login');
           await clearAuthTokens();
           redirectToLogin();
           return {
@@ -255,15 +272,31 @@ export const apiRequestWithRefresh = async (
         error: `403 Forbidden: ${JSON.stringify(responseData) || 'No error details available'}`
       };
     }
-    
-    if (!response.ok) {
+      if (!response.ok) {
       console.error(`API Error: ${response.status} ${response.statusText}`);
       console.error('Error Details:', responseData);
+      
+      // Handle specific login error messages
+      if (url.includes('/login/') && responseData) {
+        // For the login endpoint, use the message directly from the response if available
+        const errorMessage = responseData.detail || 
+                            responseData.message || 
+                            responseData.error || 
+                            'Login failed';
+        
+        console.log('Login error message:', errorMessage);
+        
+        return {
+          success: false,
+          message: errorMessage,
+          error: errorMessage
+        };
+      }
     }
     
     return {
       success: response.ok,
-      message: responseData.message || (response.ok ? 'Request successful' : 'Request failed'),
+      message: responseData.message || responseData.detail || (response.ok ? 'Request successful' : 'Request failed'),
       data: responseData.user || responseData.data || responseData,
       token: responseData.token || responseData.access_token,
       access_token: responseData.access_token,

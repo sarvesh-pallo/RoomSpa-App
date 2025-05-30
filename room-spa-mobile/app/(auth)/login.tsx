@@ -10,8 +10,7 @@ const Login = () => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const handleLogin = async () => {
+  const [loading, setLoading] = useState(false);  const handleLogin = async () => {
     if (!identifier.trim() || !password.trim()) {
       Alert.alert('Error', 'Please enter both email/phone and password');
       return;
@@ -25,10 +24,13 @@ const Login = () => {
 
     setLoading(true);
     try {
+      console.log(`Attempting login with role: ${userRole}`);
+      
       const response = await login({
         identifier: identifier.trim(),
         password: password.trim()
       });
+        console.log(`Login response success: ${response.success}`);
       
       if (response.success) {
         console.log("Login successful, checking if onboarding needed:", response.needsOnboarding);
@@ -50,9 +52,30 @@ const Login = () => {
             
           console.log('Navigating to route:', route);
           router.replace(route);
+        }      } else {
+        console.error('Login failed:', response.message);
+        
+        // Check for common error messages and provide user-friendly messages
+        if (response.message) {
+          if (response.message.includes("Invalid credentials")) {
+            Alert.alert(
+              "Login Failed", 
+              "The username or password you entered is incorrect. Please try again.",
+              [{ text: "OK" }]
+            );
+          } else if (response.message.includes("expired")) {
+            Alert.alert(
+              "Session Error", 
+              "Your session has expired. Please log in again.",
+              [{ text: "OK" }]
+            );
+          } else {
+            // For other error messages, just display them directly
+            Alert.alert("Error", response.message);
+          }
+        } else {
+          Alert.alert("Error", "Unable to log in. Please try again later.");
         }
-      } else {
-        Alert.alert('Error', response.message || 'Login failed');
       }
     } catch (error) {
       console.error('Login error:', error);

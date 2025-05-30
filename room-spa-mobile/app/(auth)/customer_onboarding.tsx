@@ -4,12 +4,11 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/authContext';
 import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system';
 import * as Location from 'expo-location';
-import FlagImage from '../../components/FlagImage';
 import { API_BASE_URL } from '@env';
 import { getAuthToken } from '../../services/storageService';
 import { apiRequestWithRefresh } from '../../services/apiClient';
+import { registerForPushNotifications, registerFCMToken } from '../../services/notificationService';
 
 interface LocationData {
     latitude: number;
@@ -436,12 +435,23 @@ const CustomerOnboarding = () => {
                     return;
                 }
                 await new Promise(resolve => setTimeout(resolve, 500));
-                const profileUpdated = await updateUserProfile();
-
-                if (!profileUpdated) {
+                const profileUpdated = await updateUserProfile();                if (!profileUpdated) {
                     setLoading(false);
                     return;
                 }
+                
+                // Register FCM token for push notifications
+                try {
+                    const fcmToken = await registerForPushNotifications();
+                    if (fcmToken) {
+                        console.log('Registering FCM token:', fcmToken);
+                        await registerFCMToken(fcmToken);
+                    }
+                } catch (error) {
+                    console.error('Error registering FCM token:', error);
+                    // Continue with onboarding even if FCM registration fails
+                }
+                
                 await setOnboardingDone(true);
                 await new Promise(resolve => setTimeout(resolve, 100));
                 router.replace({

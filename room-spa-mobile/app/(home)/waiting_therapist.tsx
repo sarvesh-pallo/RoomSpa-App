@@ -1,13 +1,20 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, StatusBar as RNStatusBar, Animated, Easing, Image } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, Text, TouchableOpacity, StatusBar as RNStatusBar, Animated, Easing, Image, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { getBookingStatus } from '../../services/bookingService';
 
 export default function WaitingTherapist() {
   const router = useRouter();
+  const params = useLocalSearchParams();
+  const { bookingId, therapistName } = params;
+  
+  const [checkingStatus, setCheckingStatus] = useState(false);  const [statusCheckTimer, setStatusCheckTimer] = useState<NodeJS.Timeout | null>(null);
+  
   const flipAnimation = useRef(new Animated.Value(0)).current;
   const scaleAnimation = useRef(new Animated.Value(1)).current;
+  
   useEffect(() => {
     Animated.loop(
       Animated.timing(flipAnimation, {
@@ -33,10 +40,69 @@ export default function WaitingTherapist() {
           useNativeDriver: true,
         }),
       ])
-    ).start();
-  }, []);
+    ).start();    
+    if (bookingId) {
+      const timer = setInterval(() => {
+        checkBookingStatus();
+      }, 10000);
+      
+      setStatusCheckTimer(timer);
+      
+      checkBookingStatus();
+    }
+    
+    return () => {
+      if (statusCheckTimer) {
+        clearInterval(statusCheckTimer);
+      }
+    };
+  }, [bookingId]);
 
+  const checkBookingStatus = async () => {
+    if (!bookingId || checkingStatus) return;
+    
+    try {
+      setCheckingStatus(true);
+      
+      const response = await getBookingStatus(Number(bookingId));
+        if (response.success && response.data) {
+        if (response.data.status === 'accepted') {
+          if (statusCheckTimer) {
+            clearInterval(statusCheckTimer);
+          }
+          
+          router.replace({
+            pathname: '/(home)/booking_success',
+            params: { therapistName: therapistName || 'Therapist' }
+          });
+        }
+        else if (response.data.status === 'rejected') {
+          if (statusCheckTimer) {
+            clearInterval(statusCheckTimer);
+          }
+          
+          Alert.alert(
+            'Booking Rejected',
+            'Unfortunately, the therapist is not available at the moment. Please try booking with another therapist.',
+            [
+              { 
+                text: 'OK', 
+                onPress: () => router.replace('/home')
+              }
+            ]
+          );
+        }
+      }
+    } catch (error) {
+      console.error('Error checking booking status:', error);
+    } finally {
+      setCheckingStatus(false);
+    }
+  };
   const handleBack = () => {
+    if (statusCheckTimer) {
+      clearInterval(statusCheckTimer);
+    }
     router.back();
   };
   return (

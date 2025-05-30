@@ -4,16 +4,15 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 
-export default function BookingSuccess() {
-    const router = useRouter();
+export default function BookingSuccess() {    const router = useRouter();
     const params = useLocalSearchParams();
-    const { therapistName = "Shofie Sen" } = params;
+    const { therapistName = "Shofie Sen", bookingId } = params;
     
 
     React.useEffect(() => {
         const timer = setTimeout(() => {
-            router.replace(`/therapist_tracking?therapistName=${therapistName}`);
-        }, 3000); 
+            router.replace(`/therapist_tracking?therapistName=${therapistName}&bookingId=${bookingId}`);
+        }, 3000);
         
 
         return () => clearTimeout(timer);

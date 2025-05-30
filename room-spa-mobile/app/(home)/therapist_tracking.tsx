@@ -7,10 +7,9 @@ import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 
 const { width, height } = Dimensions.get('window');
 
-export default function TherapistTracking() {
-  const router = useRouter();
+export default function TherapistTracking() {  const router = useRouter();
   const params = useLocalSearchParams();
-  const { therapistName = "Shofie Sen" } = params;
+  const { therapistName = "Shofie Sen", bookingId } = params;
   const [remainingTime, setRemainingTime] = useState('3:35');
 
   const therapistLocation = {
@@ -44,9 +43,11 @@ export default function TherapistTracking() {
 
     return () => clearInterval(timer);
   }, [remainingTime]);
-
   const handleCancel = () => {
-    router.replace('/cancel_therapist');
+    router.replace({
+      pathname: '/cancel_therapist',
+      params: { bookingId }
+    });
   };
 
   const handleChat = () => {

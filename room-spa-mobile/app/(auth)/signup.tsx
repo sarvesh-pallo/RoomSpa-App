@@ -160,7 +160,6 @@ const SignUp = () => {
     setErrors(newErrors);
     return isValid;
   };
-
   const handleSignUp = async () => {
     if (validateForm() && agreed) {
       setSubmitLoading(true);
@@ -169,10 +168,14 @@ const SignUp = () => {
         
         const role = localRole || 'customer';
 
+        // Extract the country code from the callingCode without the + sign
+        const countryCode = selectedCountry.callingCode.replace('+', '');
+        
         const registrationData = {
           name: formData.name,
           email: formData.email,
-          phone_number: `${selectedCountry.callingCode}${formData.phone}`,
+          country_code: parseInt(countryCode, 10), // Convert to number
+          number: parseInt(formData.phone, 10),    // Convert to number
           gender: gender,
           role: role, 
           consent: agreed,
@@ -188,6 +191,8 @@ const SignUp = () => {
           name: formData.name,
           email: formData.email,
           phone: `${selectedCountry.callingCode}${formData.phone}`,
+          country_code: parseInt(countryCode, 10),
+          number: parseInt(formData.phone, 10),
           gender: formData.gender,
           role: role
         });

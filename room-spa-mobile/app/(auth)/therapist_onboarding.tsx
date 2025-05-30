@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Image, ScrollView, ActivityIndicator, Alert, Platform } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Image, ScrollView, ActivityIndicator, Alert, Platform, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/authContext';
 import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system';
 import * as Location from 'expo-location';
-import { API_BASE_URL } from '@env';
 import { uploadTherapistPictures } from '../../services/imageUploadService';
 import { updateTherapistLocation, updateTherapistServices, updateBankDetails } from '../../services/therapistService';
+import { registerForPushNotifications, registerFCMToken } from '../../services/notificationService';
 
 const servicesList = [
     { id: 'foot', label: 'Foot' },
@@ -31,17 +30,14 @@ const TherapistOnboarding = () => {
     const { setOnboardingDone, userData, setUserData, authToken, logout } = useAuth();
 
     const [currentStep, setCurrentStep] = useState(0);
-    const totalSteps = 5;
-
-    const [locationData, setLocationData] = useState({
+    const totalSteps = 5;    const [locationData, setLocationData] = useState({
         address: '',
-        serviceRadius: '',
+        serviceRadius: '5',
         latitude: null as number | null,
         longitude: null as number | null,
-    });
-
-    const [locationPermissionGranted, setLocationPermissionGranted] = useState<boolean>(false);
-    const [isLocationLoading, setIsLocationLoading] = useState<boolean>(false);
+    });    const [locationLoading, setLocationLoading] = useState(false);
+    const [locationPermissionDenied, setLocationPermissionDenied] = useState(false);
+    const [showLocationModal, setShowLocationModal] = useState(false);
 
     const [picturesData, setPicturesData] = useState({
         profilePicture: null as string | null,
@@ -60,72 +56,62 @@ const TherapistOnboarding = () => {
     const [servicePrices, setServicePrices] = useState<{ [key: string]: string }>({});
 
     const [termsAccepted, setTermsAccepted] = useState(false);
-    const [loading, setLoading] = useState(false);
-
-    const requestLocationPermission = async () => {
-        setIsLocationLoading(true);
+    const [loading, setLoading] = useState(false);    const getCurrentLocation = async () => {
+        setLocationLoading(true);
         try {
             const { status } = await Location.requestForegroundPermissionsAsync();
             if (status !== 'granted') {
+                console.log('Location permission denied');
+                setLocationPermissionDenied(true);
                 Alert.alert(
-                    'Location Permission Required',
-                    'We need your location to provide accurate service area information. Please allow location access.',
+                    'Permission Required',
+                    'Please allow location access to set your service area.',
                     [{ text: 'OK' }]
                 );
-                setLocationPermissionGranted(false);
                 return;
             }
-            
-            setLocationPermissionGranted(true);
-            
-            const location = await Location.getCurrentPositionAsync({
-                accuracy: Location.Accuracy.High
-            });
-            
-            setLocationData(prev => ({
-                ...prev,
-                latitude: location.coords.latitude,
-                longitude: location.coords.longitude
-            }));
-            
 
-            try {
-                const geoCodeResult = await Location.reverseGeocodeAsync({
-                    latitude: location.coords.latitude,
-                    longitude: location.coords.longitude
+            const currentLocation = await Location.getCurrentPositionAsync({
+                accuracy: Location.Accuracy.Balanced
+            });
+
+            const reverseGeocode = await Location.reverseGeocodeAsync({
+                latitude: currentLocation.coords.latitude,
+                longitude: currentLocation.coords.longitude
+            });
+
+            if (reverseGeocode.length > 0) {
+                const location = reverseGeocode[0];
+                const addressParts = [
+                    location.name,
+                    location.street,
+                    location.district,
+                    location.city,
+                    location.region,
+                    location.postalCode,
+                    location.country
+                ].filter(Boolean);
+
+                const formattedAddress = addressParts.join(', ');
+                setLocationData({
+                    ...locationData,
+                    latitude: currentLocation.coords.latitude,                    longitude: currentLocation.coords.longitude,
+                    address: formattedAddress
                 });
-                
-                if (geoCodeResult.length > 0) {
-                    const address = geoCodeResult[0];
-                    const formattedAddress = [
-                        address.street, 
-                        address.district,
-                        address.city,
-                        address.region,
-                        address.postalCode,
-                        address.country
-                    ].filter(Boolean).join(', ');
-                    
-                    setLocationData(prev => ({
-                        ...prev,
-                        address: formattedAddress
-                    }));
-                }
-            } catch (error) {
-                console.error('Error getting address from coordinates:', error);
+                setShowLocationModal(false);
             }
         } catch (error) {
-            console.error('Error requesting location permission:', error);
-            Alert.alert('Error', 'Failed to access location. Please try again.');
+            console.error('Error getting location:', error);
+            Alert.alert(
+                'Location Error',
+                'There was a problem getting your location. Please check your settings and try again.'
+            );
         } finally {
-            setIsLocationLoading(false);
+            setLocationLoading(false);
         }
-    };
-
-    useEffect(() => {
-
+    };    useEffect(() => {
         if (currentStep === 0) {
-            requestLocationPermission();
+            getCurrentLocation();
         }
     }, [currentStep]);
 
@@ -194,10 +180,10 @@ const TherapistOnboarding = () => {
             if (!locationData.serviceRadius.trim()) {
                 Alert.alert('Error', 'Please enter your service radius');
                 return;
-            }
-            if (!locationData.latitude || !locationData.longitude) {
+            }           
+             if (!locationData.latitude || !locationData.longitude) {
                 Alert.alert('Location Required', 'Please allow access to your location to continue');
-                requestLocationPermission();
+                getCurrentLocation();
                 return;
             }
         }
@@ -383,11 +369,20 @@ const TherapistOnboarding = () => {
                     status: 'pending'
                 }
             });
-            
-
-            console.log('Setting onboarding status to complete');
+                console.log('Setting onboarding status to complete');
             await setOnboardingDone(true);
 
+            // Register FCM token for push notifications
+            try {
+                const fcmToken = await registerForPushNotifications();
+                if (fcmToken) {
+                    console.log('Registering FCM token:', fcmToken);
+                    await registerFCMToken(fcmToken);
+                }
+            } catch (error) {
+                console.error('Error registering FCM token:', error);
+                // Continue with onboarding even if FCM registration fails
+            }
 
             console.log('Redirecting to therapist home');
             router.push({
@@ -406,70 +401,84 @@ const TherapistOnboarding = () => {
         } finally {
             setLoading(false);
         }
-    };
-
-    const renderLocationDetailsStep = () => (
+    };    const renderLocationDetailsStep = () => (
         <View className="flex-1">
             <Text className="text-2xl font-bold text-center">Therapist Onboarding</Text>
             <Text className="text-gray-500 mt-1 text-center mb-4">Location Details</Text>
 
-            {!locationPermissionGranted && (
-                <View className="bg-purple-100 p-4 rounded-lg mb-6">
-                    <Text className="text-primary font-medium mb-2">Location Permission Required</Text>
-                    <Text className="text-gray-600 mb-3">
-                        We need your location to set up your service area correctly. This helps customers find you easily.
-                    </Text>
-                    <TouchableOpacity 
-                        onPress={requestLocationPermission}
-                        className="bg-primary py-2 px-4 rounded-lg self-start"
-                        disabled={isLocationLoading}
+            <View className="mt-2 space-y-6">                <View>
+                    <TouchableOpacity
+                        onPress={() => setShowLocationModal(true)}
+                        className="border border-gray-200 rounded-lg p-4 bg-gray-50 flex-row justify-between items-center"
                     >
-                        {isLocationLoading ? (
-                            <ActivityIndicator size="small" color="white" />
-                        ) : (
-                            <Text className="text-white font-medium">Allow Location Access</Text>
-                        )}
+                        <View className="flex-1">
+                            {locationData.address ? (
+                                <Text className="text-black" numberOfLines={1} ellipsizeMode="tail">
+                                    {locationData.address}
+                                </Text>
+                            ) : (
+                                <Text className="text-gray-400">Set Your Location</Text>
+                            )}
+                        </View>
+                        <Ionicons name="location" size={20} color="#9E39BF" />
                     </TouchableOpacity>
-                </View>
-            )}
-
-            <View className="mt-2 space-y-6">
-                <View>
+                    <Text className="text-xs text-gray-500 mt-2">This address will be displayed to customers in your area</Text>
+                </View>                
+                <View className="space-y-2">
+                    <Text className="text-gray-700 font-medium">Service Radius (km)</Text>
                     <TextInput
-                        placeholder="Complete Address&#10;(Street, City, Province, Postal Code)"
-                        value={locationData.address}
-                        onChangeText={(text) => setLocationData({ ...locationData, address: text })}
-                        className="border border-gray-200 rounded-lg p-4 bg-gray-50"
-                        placeholderTextColor="#9CA3AF"
-                        multiline={true}
-                        numberOfLines={4}
-                    />
-                    <Text className="mt-1 text-xs text-gray-500">
-                        This address will be displayed to customers in your area
-                    </Text>
-                </View>
-
-                <View>
-                    <TextInput
-                        placeholder="Service Radius in KM"
                         value={locationData.serviceRadius}
-                        onChangeText={(text) => {
-
-                            const filtered = text.replace(/[^0-9.]/g, '');
-                            setLocationData({ ...locationData, serviceRadius: filtered });
-                        }}
+                        onChangeText={(value) => setLocationData(prev => ({ ...prev, serviceRadius: value.replace(/[^0-9]/g, '') }))}
                         keyboardType="numeric"
                         className="border border-gray-200 rounded-lg p-4 bg-gray-50"
                         placeholderTextColor="#9CA3AF"
+                        placeholder="Enter service radius in kilometers"
                     />
-                    <View className="flex-row items-center mt-2">
-                        <View className="w-6 h-6 rounded-full bg-purple-100 items-center justify-center mr-2">
-                            <Ionicons name="information" size={16} color="#9E39BF" />
-                        </View>
-                        <Text className="text-gray-500 text-sm">How far you can travel for home service</Text>
-                    </View>
                 </View>
             </View>
+
+            <Modal
+                visible={showLocationModal}
+                transparent={true}
+                animationType="slide"
+                onRequestClose={() => setShowLocationModal(false)}
+            >
+                <View className="flex-1 justify-end bg-black/50">
+                    <View className="bg-white rounded-t-2xl p-4">
+                        <View className="flex-row justify-between items-center mb-4">
+                            <Text className="text-lg font-semibold">Set Your Location</Text>
+                            <TouchableOpacity onPress={() => setShowLocationModal(false)}>
+                                <Ionicons name="close" size={24} color="black" />
+                            </TouchableOpacity>
+                        </View>
+
+                        <TouchableOpacity
+                            className="py-4 border-b border-gray-100 flex-row items-center"
+                            onPress={getCurrentLocation}
+                            disabled={locationLoading}
+                        >
+                            <View className="flex-row items-center flex-1">
+                                <Ionicons name="location" size={24} color="#9E39BF" style={{ marginRight: 12 }} />
+                                <Text className="text-base">Use current location</Text>
+                            </View>
+                            {locationLoading && <ActivityIndicator size="small" color="#9E39BF" />}
+                        </TouchableOpacity>
+
+                        {locationPermissionDenied && (
+                            <Text className="mt-4 text-red-500 text-sm">
+                                Location permission denied. Please enable location in your device settings to use this feature.
+                            </Text>
+                        )}
+
+                        {locationData.address ? (
+                            <View className="mt-4">
+                                <Text className="text-sm text-gray-500">Current location:</Text>
+                                <Text className="mt-1">{locationData.address}</Text>
+                            </View>
+                        ) : null}
+                    </View>
+                </View>
+            </Modal>
         </View>
     );
 
@@ -739,11 +748,53 @@ const TherapistOnboarding = () => {
                 </Text>
             </TouchableOpacity>
         );
-    };
+    };    const renderLocationModal = () => (
+        <Modal
+            visible={showLocationModal}
+            transparent={true}
+            animationType="slide"
+            onRequestClose={() => setShowLocationModal(false)}
+        >
+            <View className="flex-1 justify-end bg-black/50">
+                <View className="bg-white rounded-t-2xl p-4">
+                    <View className="flex-row justify-between items-center mb-4">
+                        <Text className="text-lg font-semibold">Set Your Location</Text>
+                        <TouchableOpacity onPress={() => setShowLocationModal(false)}>
+                            <Ionicons name="close" size={24} color="black" />
+                        </TouchableOpacity>
+                    </View>
+
+                    <TouchableOpacity
+                        className="py-4 border-b border-gray-100 flex-row items-center"
+                        onPress={getCurrentLocation}
+                        disabled={locationLoading}
+                    >
+                        <View className="flex-row items-center flex-1">
+                            <Ionicons name="location" size={24} color="#9E39BF" style={{ marginRight: 12 }} />
+                            <Text className="text-base">Use current location</Text>
+                        </View>
+                        {locationLoading && <ActivityIndicator size="small" color="#9E39BF" />}
+                    </TouchableOpacity>
+
+                    {locationPermissionDenied && (
+                        <Text className="mt-4 text-red-500 text-sm">
+                            Location permission denied. Please enable location in your device settings to use this feature.
+                        </Text>
+                    )}
+
+                    {locationData.address && (
+                        <View className="mt-4">
+                            <Text className="text-sm text-gray-500">Current location:</Text>
+                            <Text className="mt-1">{locationData.address}</Text>
+                        </View>
+                    )}
+                </View>
+            </View>
+        </Modal>
+    );
 
     return (
         <View className="flex-1 bg-white px-4 pb-8">
-
             <TouchableOpacity
                 onPress={handlePreviousStep}
                 className="flex-row items-center gap-1 mt-12 mb-4"
@@ -751,6 +802,8 @@ const TherapistOnboarding = () => {
                 <Ionicons name="chevron-back" size={18} color="black" />
                 <Text className="text-base font-semibold">Back</Text>
             </TouchableOpacity>
+
+            {renderLocationModal()}
 
 
             <View className="flex-1">
