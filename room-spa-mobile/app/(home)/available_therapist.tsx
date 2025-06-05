@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, Image, FlatList, TouchableOpacity, StyleSheet, SafeAreaView, Modal } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, Image, FlatList, TouchableOpacity, SafeAreaView, ActivityIndicator, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Therapist } from '../../services/therapistSearchService';
+import { Therapist, searchTherapists } from '../../services/therapistSearchService';
+
 
 interface Service {
   id: string;
@@ -28,436 +29,256 @@ const AvailableTherapistScreen = () => {
   const [total, setTotal] = useState<number>(0);
   const [selectedTherapist, setSelectedTherapist] = useState<TherapistUI | null>(null);
   const [showTherapistModal, setShowTherapistModal] = useState<boolean>(false);
-  useEffect(() => {
-    try {
-      const therapistsData: TherapistUI[] = JSON.parse(params.therapists as string);
-      const servicesData: Service[] = JSON.parse(params.services as string);
-      const totalAmount = parseFloat(params.total as string);
-      
-      const enhancedTherapists = therapistsData.map(therapist => ({
-        ...therapist,
-        time: `${Math.round(therapist.distance * 5)}mins away`,
-        rating: 4.5 + Math.random() * 0.5,
-        profession: getTherapistProfession(Object.keys(therapist.services))
-      }));
-      
-      setTherapists(enhancedTherapists);
-      setSelectedServices(servicesData);
-      setTotal(totalAmount);
-    } catch (error) {
-      console.error('Error parsing params:', error);
-    }
-  }, [params]);
-    const getTherapistProfession = (services: string[]): string => {
-    if (services.some(s => s.toLowerCase().includes('massage'))) {
-      return 'Massage Therapist';
-    } else if (services.some(s => s.toLowerCase().includes('yoga'))) {
-      return 'Yoga Instructor';
-    } else if (services.some(s => s.toLowerCase().includes('physical'))) {
-      return 'Physical Therapist';
-    } else {
-      return 'Wellness Professional';
-    }
-  };
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [anyoneSelected, setAnyoneSelected] = useState<boolean>(false);
+  const [selectedTherapists, setSelectedTherapists] = useState<Record<string, boolean>>({});
+  const mounted = useRef(true);
+  const searchParamsRef = useRef({
+    latitude: '',
+    longitude: '',
+    services: '',
+    radius: ''
+  });
 
-  const handleTherapistPress = (therapist: TherapistUI) => {
-    setSelectedTherapist(therapist);
-    setShowTherapistModal(true);
-  };
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+
+  useEffect(() => {
+    const fetchTherapists = async () => {
+      try {
+
+        const latitude = parseFloat(params.latitude as string || '13.7563');
+        const longitude = parseFloat(params.longitude as string || '100.5018');
+        const radius = parseInt(params.radius as string || '10000');
+        const servicesData: Service[] = JSON.parse(params.services as string || '[]');
+
+
+        const currentParams = {
+          latitude: params.latitude as string,
+          longitude: params.longitude as string,
+          services: params.services as string,
+          radius: params.radius as string
+        };
+
+        if (
+          JSON.stringify(currentParams) === JSON.stringify(searchParamsRef.current) &&
+          therapists.length > 0
+        ) {
+          return;
+        }
+
+
+        searchParamsRef.current = currentParams;
+
+        if (!mounted.current) return;
+        setIsLoading(true);
+        setSearchError(null);
+
+
+        const serviceIds = servicesData.map(s => s.id);
+        
+
+        const results = await searchTherapists(latitude, longitude, serviceIds, radius);
+
+        if (!mounted.current) return;
+
+        if (Array.isArray(results) && results.length > 0) {
+          const enhancedTherapists: TherapistUI[] = results.map(therapist => ({
+            ...therapist,
+            time: `${Math.round(Math.min(therapist.distance * 5, 120))}mins away`,
+            rating: 4.5 + Math.random() * 0.5,
+            profession: Object.keys(therapist.services)
+              .map(s => s.split('_')
+                .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                .join(' '))
+              .join(', ')
+          }));
+          
+          if (!mounted.current) return;
+          
+          setTherapists(enhancedTherapists);
+          setSelectedServices(servicesData);
+        } else {
+          setTherapists([]);
+        }
+      } catch (error) {
+        if (!mounted.current) return;
+        console.error('Error fetching therapists:', error);
+        setSearchError(error instanceof Error ? error.message : 'Failed to fetch therapists');
+        setTherapists([]);
+      } finally {
+        if (mounted.current) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    fetchTherapists();
+  }, [params.latitude, params.longitude, params.services, params.radius]);
   const handleBookNow = (therapist: TherapistUI) => {
-    setShowTherapistModal(false);
+    if (!mounted.current) return;
     
     router.push({
-      pathname: '/(home)/booking_confirmation',
+      pathname: '/(home)/book_appointment',
       params: {
-        therapist: JSON.stringify(therapist),
+        id: therapist.id.toString(),
+        name: therapist.name,
         services: params.services as string,
-        total: params.total as string,
-        selectedDate: params.selectedDate as string,
-        fromTime: params.fromTime as string,
-        toTime: params.toTime as string
+        distance: therapist.distance.toString(),
+        latitude: therapist.address.coordinates.latitude.toString(),
+        longitude: therapist.address.coordinates.longitude.toString(),
+        address: therapist.address.address
       }
     });
   };
 
-  const renderTherapistItem = ({ item }: { item: TherapistUI }) => {
-    return (
-      <TouchableOpacity
-        style={styles.therapistCard}
-        onPress={() => handleTherapistPress(item)}
-      >
+  const handleTherapistSelection = (therapistId: string) => {
+    setSelectedTherapists(prev => ({
+      ...prev,
+      [therapistId]: !prev[therapistId]
+    }));
+  };
+
+  const handleAnyoneSelection = () => {
+    setAnyoneSelected(prev => !prev);
+
+    if (!anyoneSelected) {
+      setSelectedTherapists({});
+    }
+  };
+
+  const renderTherapistItem = ({ item }: { item: TherapistUI }) => (
+    <View className="mb-4 bg-white rounded-2xl p-4 mx-4 shadow-sm">
+      <View className="flex-row items-center">
         <Image 
-          source={typeof item.image === 'string' ? { uri: item.image } : item.image}
-          style={styles.therapistImage} 
+          source={require('../../assets/images/auth/therapist.png')}
+          className="w-16 h-16 rounded-full"
         />
-        <View style={styles.therapistInfo}>
-          <Text style={styles.therapistName}>{item.name}</Text>
-          <Text style={styles.therapistProfession}>{item.profession || 'Wellness Professional'}</Text>
-          <View style={styles.ratingContainer}>
-            <Ionicons name="star" size={16} color="#FFD700" />
-            <Text style={styles.ratingText}>{item.rating?.toFixed(1) || '4.8'}</Text>
-          </View>
-          <Text style={styles.distanceText}>{item.distance.toFixed(1)}km • {item.time}</Text>
+        <View className="flex-1 ml-4">
+          <Text className="text-lg font-semibold text-gray-800">{item.name}</Text>
+          <Text className="text-sm text-gray-500">Oil Massage expert</Text>
+          <Text className="text-sm text-gray-400">{item.distance}m ({item.time})</Text>
         </View>
         <TouchableOpacity 
-          style={styles.bookButton}
-          onPress={() => handleBookNow(item)}
+          className="p-2"
+          onPress={() => handleTherapistSelection(item.id.toString())}
+          disabled={anyoneSelected}
         >
-          <Text style={styles.bookButtonText}>Book</Text>
-        </TouchableOpacity>
-      </TouchableOpacity>
-    );
-  };
-
-  const renderTherapistModal = () => {
-    if (!selectedTherapist) return null;
-    
-    return (
-      <Modal
-        visible={showTherapistModal}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setShowTherapistModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <TouchableOpacity 
-              style={styles.closeButton}
-              onPress={() => setShowTherapistModal(false)}
-            >
-              <Ionicons name="close" size={24} color="#333" />
-            </TouchableOpacity>
-            
-            <View style={styles.modalHeader}>
-              <Image 
-                source={typeof selectedTherapist.image === 'string' ? 
-                  { uri: selectedTherapist.image } : selectedTherapist.image}
-                style={styles.modalImage} 
-              />
-              <View style={styles.modalHeaderInfo}>
-                <Text style={styles.modalName}>{selectedTherapist.name}</Text>
-                <Text style={styles.modalProfession}>
-                  {selectedTherapist.profession || 'Wellness Professional'}
-                </Text>
-                <View style={styles.modalRating}>
-                  <Ionicons name="star" size={18} color="#FFD700" />
-                  <Text style={styles.modalRatingText}>
-                    {selectedTherapist.rating?.toFixed(1) || '4.8'}
-                  </Text>
-                </View>
-              </View>
-            </View>
-            
-            <View style={styles.modalDetails}>
-              <View style={styles.detailItem}>
-                <Ionicons name="location-outline" size={20} color="#666" />
-                <Text style={styles.detailText}>{selectedTherapist.address}</Text>
-              </View>
-              <View style={styles.detailItem}>
-                <Ionicons name="time-outline" size={20} color="#666" />
-                <Text style={styles.detailText}>
-                  {selectedTherapist.distance.toFixed(1)}km • {selectedTherapist.time}
-                </Text>
-              </View>
-              
-              <Text style={styles.sectionTitle}>Services Offered</Text>
-              {Object.entries(selectedTherapist.services).map(([service, price], index) => (
-                <View key={index} style={styles.serviceItem}>
-                  <Text style={styles.serviceText}>{service}</Text>
-                  <Text style={styles.priceText}>THB {price}</Text>
-                </View>
-              ))}
-            </View>
-            
-            <TouchableOpacity 
-              style={styles.modalBookButton}
-              onPress={() => handleBookNow(selectedTherapist)}
-            >
-              <Text style={styles.modalBookButtonText}>Book Now</Text>
-            </TouchableOpacity>
+          <View className={`w-6 h-6 border-2 ${anyoneSelected ? 'border-gray-300' : 'border-[#9E39BF]'} rounded-md justify-center items-center`}>
+            {selectedTherapists[item.id.toString()] && !anyoneSelected && (
+              <View className="w-4 h-4 bg-[#9E39BF] rounded" />
+            )}
           </View>
-        </View>
-      </Modal>
-    );
-  };
+        </TouchableOpacity>
+      </View>
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <Stack.Screen 
-        options={{ 
-          headerShown: true,
-          title: 'Available Therapists',
-          headerStyle: {
-            backgroundColor: '#FCF4FF',
-          },
-          headerTintColor: '#333',
-          headerTitleStyle: {
-            fontWeight: 'bold',
-          },
-        }} 
+      <TouchableOpacity 
+        className="bg-[#9E39BF] mt-4 p-3 rounded-lg"
+        onPress={() => handleBookNow(item)}
+      >
+        <Text className="text-white font-bold text-base text-center">Book Therapist</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  const renderLoadingState = () => (
+    <View className="flex-1 justify-center items-center bg-[#FCF4FF]">
+      <Image
+        source={require('../../assets/images/auth/therapist.png')}
+        className="w-32 h-32 mb-6"
+        resizeMode="contain"
       />
+      <Text className="text-xl font-bold text-gray-800 mb-3">Finding Therapists...</Text>
+      <Text className="text-base text-gray-600 text-center mb-6 px-8">
+        Please wait while we search for available therapists in your area
+      </Text>
+      <ActivityIndicator size="large" color="#9E39BF" />
+    </View>
+  );
+
+  const renderErrorState = () => (
+    <View className="flex-1 justify-center items-center bg-white px-6">
+      <Image
+        source={require('../../assets/images/no-data-found.png')}
+        className="w-48 h-48 mb-6"
+        resizeMode="contain"
+      />
+      <Text className="text-xl font-bold text-gray-800 mb-2">Oops!</Text>
+      <Text className="text-base text-gray-600 text-center mb-6">
+        {searchError || 'Something went wrong while searching for therapists'}
+      </Text>
+      <TouchableOpacity
+        className="bg-primary rounded-lg py-4 px-8"
+        onPress={() => router.back()}
+      >
+        <Text className="text-white font-semibold">Go Back</Text>
+      </TouchableOpacity>
+    </View>
+  );
+  return (
+    <SafeAreaView className="flex-1 bg-[#F8F9FA]">
+      <Stack.Screen options={{ headerShown: false }} />
       <StatusBar style="dark" />
+      
+      <View className="flex-1">
+        <View className="flex-row items-center px-4 py-3 mt-8 bg-white">
+          <TouchableOpacity onPress={() => router.back()} className="p-2">
+            <Ionicons name="arrow-back" size={24} color="#000" />
+          </TouchableOpacity>
+          <Text className="text-lg ml-2 font-medium">{therapists.length} Therapists found</Text>
+        </View>
 
-      <View style={styles.content}>
-        {therapists.length > 0 ? (
-          <>
-            <View style={styles.header}>
-              <Text style={styles.title}>
-                {therapists.length} Therapist{therapists.length !== 1 ? 's' : ''} Available
-              </Text>
-              <Text style={styles.subtitle}>
-                {params.selectedDate} • {params.fromTime} - {params.toTime}
-              </Text>
-            </View>
-
-            <FlatList
-              data={therapists}
-              renderItem={renderTherapistItem}
-              keyExtractor={(item) => item.id.toString()}
-              contentContainerStyle={styles.list}
-              showsVerticalScrollIndicator={false}
-            />
-          </>
+        {isLoading ? (
+          renderLoadingState()
+        ) : searchError ? (
+          renderErrorState()
+        ) : therapists.length > 0 ? (
+          <FlatList
+            data={therapists}
+            renderItem={renderTherapistItem}
+            keyExtractor={(item) => item.id.toString()}
+            showsVerticalScrollIndicator={false}
+            ListHeaderComponent={() => (
+              <TouchableOpacity 
+                className="flex-row items-center px-6 py-3"
+                onPress={handleAnyoneSelection}
+              >
+                <View className={`w-6 h-6 border-2 ${anyoneSelected ? 'border-[#9E39BF]' : 'border-gray-300'} rounded-md justify-center items-center`}>
+                  {anyoneSelected && <View className="w-4 h-4 bg-[#9E39BF] rounded" />}
+                </View>
+                <Text className="text-lg ml-3 text-gray-800">Anyone</Text>
+              </TouchableOpacity>
+            )}
+          />
         ) : (
-          <View style={styles.emptyContainer}>
+          <View className="flex-1 justify-center items-center p-4">
             <Image
               source={require('../../assets/images/no-data-found.png')}
-              style={styles.emptyImage}
+              className="w-48 h-48 mb-6"
               resizeMode="contain"
             />
-            <Text style={styles.emptyTitle}>No Therapists Found</Text>
-            <Text style={styles.emptySubtitle}>
+            <Text className="text-xl font-bold text-gray-800 mb-2">No Therapists Found</Text>
+            <Text className="text-base text-gray-600 text-center mb-6">
               We couldn't find any therapists available for your selected services and time.
             </Text>
-            <TouchableOpacity 
-              style={styles.backButton}
+            <TouchableOpacity
+              className="bg-primary rounded-lg py-3 px-6"
               onPress={() => router.back()}
             >
-              <Text style={styles.backButtonText}>Go Back</Text>
+              <Text className="text-white font-semibold">Try Different Services</Text>
             </TouchableOpacity>
           </View>
         )}
       </View>
-
-      {renderTherapistModal()}
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#FCF4FF',
-  },
-  content: {
-    flex: 1,
-    padding: 16,
-  },
-  header: {
-    marginBottom: 16,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 4,
-  },
-  list: {
-    paddingBottom: 20,
-  },
-  therapistCard: {
-    flexDirection: 'row',
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-    alignItems: 'center',
-  },
-  therapistImage: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-  },
-  therapistInfo: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  therapistName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  therapistProfession: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 2,
-  },
-  ratingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  ratingText: {
-    fontSize: 14,
-    color: '#333',
-    marginLeft: 4,
-  },
-  distanceText: {
-    fontSize: 12,
-    color: '#888',
-    marginTop: 4,
-  },
-  bookButton: {
-    backgroundColor: '#8D45FA',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-  },
-  bookButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-  },
-  emptyImage: {
-    width: 200,
-    height: 200,
-    marginBottom: 20,
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 8,
-  },
-  emptySubtitle: {
-    fontSize: 16,
-    color: '#666',
-    textAlign: 'center',
-    marginBottom: 20,
-  },
-  backButton: {
-    backgroundColor: '#8D45FA',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-    borderRadius: 8,
-  },  backButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
-    maxHeight: '80%',
-  },
-  closeButton: {
-    alignSelf: 'flex-end',
-    padding: 8,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  modalImage: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-  },
-  modalHeaderInfo: {
-    marginLeft: 16,
-    flex: 1,
-  },
-  modalName: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  modalProfession: {
-    fontSize: 16,
-    color: '#666',
-    marginTop: 2,
-  },
-  modalRating: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  modalRatingText: {
-    fontSize: 16,
-    color: '#333',
-    marginLeft: 4,
-  },  modalDetails: {
-    marginBottom: 20,
-  },
-  detailItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  detailText: {
-    fontSize: 14,
-    color: '#666',
-    marginLeft: 8,
-    flex: 1,
-  },
-  sectionTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
-    marginTop: 12,
-    marginBottom: 12,
-  },
-  serviceItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  serviceText: {
-    fontSize: 16,
-    color: '#333',
-  },
-  priceText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  modalBookButton: {
-    backgroundColor: '#8D45FA',
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 20,
-  },
-  modalBookButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 18,
-  },
-});
 
 export default AvailableTherapistScreen;

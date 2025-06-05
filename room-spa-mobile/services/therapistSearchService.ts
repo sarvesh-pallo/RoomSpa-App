@@ -1,19 +1,60 @@
 import { API_BASE_URL } from '@env';
 import { apiRequestWithRefresh } from './apiClient';
 import { getAuthToken } from './storageService';
+import * as Location from 'expo-location';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const LOCATION_CACHE_KEY = '@last_known_location';
+const LOCATION_CACHE_TIMEOUT = 5 * 60 * 1000; // 5 minutes
+
+export async function getCachedLocation() {
+  try {
+    const cachedData = await AsyncStorage.getItem(LOCATION_CACHE_KEY);
+    if (!cachedData) return null;
+
+    const { timestamp, ...location } = JSON.parse(cachedData);
+    if (Date.now() - timestamp > LOCATION_CACHE_TIMEOUT) {
+      await AsyncStorage.removeItem(LOCATION_CACHE_KEY);
+      return null;
+    }
+
+    return location;
+  } catch (error) {
+    console.error('Error reading cached location:', error);
+    return null;
+  }
+}
+
+export async function cacheLocation(location: { latitude: number; longitude: number }) {
+  try {
+    await AsyncStorage.setItem(
+      LOCATION_CACHE_KEY,
+      JSON.stringify({ ...location, timestamp: Date.now() })
+    );
+  } catch (error) {
+    console.error('Error caching location:', error);
+  }
+}
 
 export interface Therapist {
   id: number;
   name: string;
   email: string;
-  address: string;
+  address: {
+    address: string;
+    coordinates: {
+      latitude: number;
+      longitude: number;
+    }
+  };
   distance: number;
   services: {
     [key: string]: number;
   };
-  image?: string;
-  latitude?: number;
-  longitude?: number;
+  availability?: {
+    date: string;
+    slots: string[];
+  }[];
 }
 
 export const searchTherapists = async (
@@ -21,126 +62,52 @@ export const searchTherapists = async (
   longitude: number,
   services: string[],
   radius: number,
-  timeSlotFrom: string,
-  timeSlotTo: string
+  timeSlotFrom?: string,
+  timeSlotTo?: string
 ): Promise<Therapist[]> => {
   try {
-    const token = await getAuthToken();
-    
-    const servicesParam = services.join(',');
     const params = new URLSearchParams({
       latitude: latitude.toString(),
       longitude: longitude.toString(),
-      services: servicesParam,
+      services: services.join(','),
       radius: radius.toString(),
-      time_slot_from: timeSlotFrom,
-      time_slot_to: timeSlotTo
     });
-    
-    const url = `${API_BASE_URL}/booking/search-therapists/?${params.toString()}`;
-    
-    const response = await apiRequestWithRefresh(
-      url,
-      'GET',
-      undefined,
-      token || undefined
-    );
-    
-    if (!response.success) {
-      console.error('Failed to search therapists:', response.error);
-      return [];
+
+    if (timeSlotFrom) {
+      params.append('time_slot_from', timeSlotFrom);
     }
-    
-    const therapists = Array.isArray(response.data) 
-      ? response.data 
-      : response.data?.therapists || [];
-    
-    return addTamilNaduCoordinates(therapists, latitude, longitude);
+    if (timeSlotTo) {
+      params.append('time_slot_to', timeSlotTo);
+    }
+
+    const response = await apiRequestWithRefresh(
+      `${API_BASE_URL}/booking/search-therapists/?${params.toString()}`,
+      'GET'
+    );
+
+    if (!response.success || !Array.isArray(response.data)) {
+      throw new Error(response.error || 'Failed to search therapists');
+    }
+
+    const therapists: Therapist[] = response.data.map((therapist: any) => ({
+      id: therapist.id,
+      name: therapist.name,
+      email: therapist.email,
+      address: {
+        address: therapist.address?.address || '',
+        coordinates: {
+          latitude: therapist.address?.coordinates?.latitude || therapist.latitude || 0,
+          longitude: therapist.address?.coordinates?.longitude || therapist.longitude || 0,
+        }
+      },
+      distance: therapist.distance || 0,
+      services: therapist.services || {},
+      availability: therapist.availability || []
+    }));
+
+    return therapists;
   } catch (error) {
     console.error('Error searching therapists:', error);
-    return [];
+    throw error;
   }
-};
-
-export const searchTherapistsBasic = async (
-  latitude: number,
-  longitude: number,
-  services: string[],
-  radius: number
-): Promise<Therapist[]> => {
-  try {
-    const token = await getAuthToken();
-    
-    const servicesParam = services.join(',');
-    const params = new URLSearchParams({
-      latitude: latitude.toString(),
-      longitude: longitude.toString(),
-      services: servicesParam,
-      radius: radius.toString()
-    });
-    
-    const url = `${API_BASE_URL}/booking/search-therapists/?${params.toString()}`;
-    
-    const response = await apiRequestWithRefresh(
-      url,
-      'GET',
-      undefined,
-      token || undefined
-    );
-    
-    if (!response.success) {
-      console.error('Failed to search therapists:', response.error);
-      return [];
-    }
-    
-    const therapists = Array.isArray(response.data) 
-      ? response.data 
-      : response.data?.therapists || [];
-    
-    return addTamilNaduCoordinates(therapists, latitude, longitude);
-  } catch (error) {
-    console.error('Error searching therapists:', error);
-    return [];
-  }
-};
-
-// Helper function to add Tamil Nadu coordinates to therapists who don't have them
-const addTamilNaduCoordinates = (therapists: Therapist[], defaultLat: number, defaultLng: number): Therapist[] => {
-  // Tamil Nadu coordinates (approximate bounds)
-  const tamilNaduCoords = [
-    { lat: 13.0827, lng: 80.2707 }, // Chennai
-    { lat: 11.0168, lng: 76.9558 }, // Coimbatore
-    { lat: 10.7905, lng: 78.7047 }, // Tiruchirappalli
-    { lat: 9.9252, lng: 78.1198 },  // Madurai
-    { lat: 11.6643, lng: 78.1460 }, // Salem
-    { lat: 10.3624, lng: 77.9695 }, // Dindigul
-    { lat: 11.1271, lng: 78.6569 }, // Erode
-    { lat: 9.3639, lng: 78.8001 },  // Ramanathapuram
-    { lat: 11.9416, lng: 79.8083 }, // Puducherry (nearby)
-    { lat: 8.7642, lng: 78.1348 }   // Tirunelveli
-  ];
-  
-  return therapists.map((therapist: Therapist, index: number) => {
-    // If therapist already has coordinates, use them
-    if (therapist.latitude && therapist.longitude) {
-      return {
-        ...therapist,
-        image: therapist.image || require('../assets/images/auth/therapist.png')
-      };
-    }
-    
-    // Otherwise, assign coordinates from Tamil Nadu or nearby
-    const coords = tamilNaduCoords[index % tamilNaduCoords.length];
-    
-    // Add a small random offset to prevent markers from overlapping
-    const latOffset = (Math.random() * 0.2 - 0.1);
-    const lngOffset = (Math.random() * 0.2 - 0.1);
-    
-    return {
-      ...therapist,
-      latitude: coords.lat + latOffset,
-      longitude: coords.lng + lngOffset,
-      image: therapist.image || require('../assets/images/auth/therapist.png')
-    };
-  });
-};
+}

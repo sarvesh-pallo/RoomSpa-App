@@ -1,5 +1,4 @@
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
 import { apiRequestWithRefresh } from './apiClient';
 import { getAuthToken } from './storageService';
 import { API_BASE_URL } from '@env';

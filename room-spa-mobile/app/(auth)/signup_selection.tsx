@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, Image } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useUserRole } from './_layout';
+import { useUserRole } from '../../context/userRoleContext';
 import { useAuth } from '../../context/authContext';
 
 const SignupSelectionScreen = () => {

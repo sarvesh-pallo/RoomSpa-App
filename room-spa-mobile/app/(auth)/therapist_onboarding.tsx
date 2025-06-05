@@ -14,7 +14,7 @@ const servicesList = [
     { id: 'thai', label: 'Thai' },
     { id: 'oil', label: 'Oil' },
     { id: 'aroma', label: 'Aroma' },
-    { id: '4hands', label: '4 hands oil' },
+    { id: '4_hands_oil', label: '4 hands oil' },
     { id: 'pedicure', label: 'Pedicure/manicure' },
     { id: 'nails', label: 'Nails' },
     { id: 'hairfan', label: 'Hair fan' },
@@ -95,7 +95,8 @@ const TherapistOnboarding = () => {
                 const formattedAddress = addressParts.join(', ');
                 setLocationData({
                     ...locationData,
-                    latitude: currentLocation.coords.latitude,                    longitude: currentLocation.coords.longitude,
+                    latitude: currentLocation.coords.latitude,                    
+                    longitude: currentLocation.coords.longitude,
                     address: formattedAddress
                 });
                 setShowLocationModal(false);
@@ -372,7 +373,7 @@ const TherapistOnboarding = () => {
                 console.log('Setting onboarding status to complete');
             await setOnboardingDone(true);
 
-            // Register FCM token for push notifications
+
             try {
                 const fcmToken = await registerForPushNotifications();
                 if (fcmToken) {
@@ -381,7 +382,6 @@ const TherapistOnboarding = () => {
                 }
             } catch (error) {
                 console.error('Error registering FCM token:', error);
-                // Continue with onboarding even if FCM registration fails
             }
 
             console.log('Redirecting to therapist home');
@@ -406,7 +406,8 @@ const TherapistOnboarding = () => {
             <Text className="text-2xl font-bold text-center">Therapist Onboarding</Text>
             <Text className="text-gray-500 mt-1 text-center mb-4">Location Details</Text>
 
-            <View className="mt-2 space-y-6">                <View>
+            <View className="mt-2 space-y-6">                
+                <View>
                     <TouchableOpacity
                         onPress={() => setShowLocationModal(true)}
                         className="border border-gray-200 rounded-lg p-4 bg-gray-50 flex-row justify-between items-center"

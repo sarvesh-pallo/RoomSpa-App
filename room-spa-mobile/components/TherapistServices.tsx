@@ -18,7 +18,7 @@ const serviceOptions = [
   { id: 'thai', label: 'Thai Massage' },
   { id: 'oil', label: 'Oil Massage' },
   { id: 'aroma', label: 'Aroma Therapy' },
-  { id: '4hands', label: '4 Hands Oil' },
+  { id: '4_hands_oil', label: '4 Hands Oil' },
   { id: 'pedicure', label: 'Pedicure/Manicure' },
   { id: 'nails', label: 'Nails' },
   { id: 'hairfan', label: 'Hair Fan' },

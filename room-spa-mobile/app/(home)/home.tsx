@@ -1,13 +1,19 @@
+'use strict';
+
 import React, { useEffect, useState, useRef } from 'react';
+import { API_BASE_URL } from '@env';
 import { View, Text, TextInput, TouchableOpacity, Modal, Image, ActivityIndicator, StatusBar as RNStatusBar, Platform, FlatList, ScrollView } from 'react-native';
+import * as Location from 'expo-location';
 import { useAuth } from '../../context/authContext';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import * as Location from 'expo-location';
 import BottomTabBar from '../../components/BottomTabBar';
 import SidebarMenu from '../../components/SidebarMenu';
-import { searchTherapists, searchTherapistsBasic, Therapist } from '../../services/therapistSearchService';
+import { searchTherapists, Therapist } from '../../services/therapistSearchService';
+import { getCurrentLocation } from '../../services/locationService';
+import { apiRequestWithRefresh } from '../../services/apiClient';
+import { getCustomerAddresses, Address } from '../../services/addressService';
 
 let MapView: any;
 let Marker: any;
@@ -29,19 +35,14 @@ interface LocationData {
   longitudeDelta: number;
 }
 
-interface ServiceProvider extends Therapist {
-  time?: string;
-  rating?: number;
-  profession?: string;
-}
-
 interface Service {
   id: string;
-  name: string;
-  description: string;
-  price: number;
-  location?: string;
-  currency: string;
+  label: string;
+  selected?: boolean;
+}
+
+interface ServiceProvider extends Therapist {
+  time?: string;
 }
 
 interface RecentPlace {
@@ -74,222 +75,43 @@ interface TimeSlot {
   selected: boolean;
 }
 
-const massageServices: Service[] = [
-  {
-    id: '1',
-    name: 'Oil Massage',
-    description: 'Oil Massage',
-    price: 500,
-    currency: 'THB',
-    location: '1901 Thornridge Cir. Shiloh, Hawaii 81063'
-  },
-  {
-    id: '2',
-    name: 'Thai Massage',
-    description: 'Thai Massage',
-    price: 500,
-    currency: 'THB',
-    location: '1901 Thornridge Cir. Shiloh, Hawaii 81063'
-  },
-  {
-    id: '3',
-    name: 'Hand Massage',
-    description: 'Hand Massage',
-    price: 500,
-    currency: 'THB',
-    location: '4140 Parker Rd. Allentown, New Mexico 31134'
-  },
-  {
-    id: '4',
-    name: 'Head Massage',
-    description: 'Head Massage',
-    price: 500,
-    currency: 'THB',
-    location: '4140 Parker Rd. Allentown, New Mexico 31134'
-  },
-  {
-    id: '5',
-    name: 'Foot Massage',
-    description: 'Foot Massage',
-    price: 450,
-    currency: 'THB',
-    location: '2715 Ash Dr. San Jose, South Dakota 83475'
-  },
-  {
-    id: '6',
-    name: 'Aromatherapy Massage',
-    description: 'Aromatherapy Massage',
-    price: 600,
-    currency: 'THB',
-    location: '2118 Thornridge Cir. Syracuse, Connecticut 35624'
-  },
-  {
-    id: '7',
-    name: 'Hot Stone Massage',
-    description: 'Hot Stone Massage therapy with premium stones',
-    price: 750,
-    currency: 'THB',
-    location: '3891 Ranchview Dr. Richardson, California 62639'
-  },
-  {
-    id: '8',
-    name: 'Deep Tissue Massage',
-    description: 'Deep tissue massage for muscle relief',
-    price: 650,
-    currency: 'THB',
-    location: '4517 Washington Ave. Manchester, Kentucky 39495'
-  }
-];
 
-const mockServiceProviders: ServiceProvider[] = [
-  {
-    id: 1,
-    name: 'Shofie Sen',
-    email: 'shofie@example.com',
-    address: '123 Main St, Chandigarh',
-    distance: 0.8,
-    services: { 'Oil Massage': 500, 'Thai Massage': 600 },
-    profession: 'Massage expert',
-    time: '5mins away',
-    rating: 4.9,
-    image: require('../../assets/images/auth/therapist.png'),
-    latitude: 30.7333,
-    longitude: 76.7794,
-  },
-  {
-    id: 2,
-    name: 'Ranjit Singh',
-    email: 'ranjit@example.com',
-    address: '456 Park Ave, Amritsar',
-    distance: 1.2,
-    services: { 'Deep Tissue Massage': 700, 'Physical Therapy': 800 },
-    profession: 'Physical therapist',
-    time: '10mins away',
-    rating: 4.7,
-    image: require('../../assets/images/auth/therapist.png'),
-    latitude: 31.6340,
-    longitude: 74.8723,
-  },
-  {
-    id: 3,
-    name: 'Priya Sharma',
-    email: 'priya@example.com',
-    address: '789 Tree Lane, Ludhiana',
-    distance: 0.5,
-    services: { 'Yoga Session': 450, 'Meditation': 400 },
-    profession: 'Yoga instructor',
-    time: '3mins away',
-    rating: 4.8,
-    image: require('../../assets/images/auth/therapist.png'),
-    latitude: 30.9010,
-    longitude: 75.8573,
-  },
-  {
-    id: 4,
-    name: 'Amit Kapoor',
-    email: 'amit@example.com',
-    address: '101 River Road, Patiala',
-    distance: 0.7,
-    services: { 'Ayurvedic Massage': 550, 'Herbal Treatment': 650 },
-    profession: 'Ayurvedic massage',
-    time: '4mins away',
-    rating: 4.6,
-    image: require('../../assets/images/auth/therapist.png'),
-    latitude: 30.3398,
-    longitude: 76.3869,
-  },
-  {
-    id: 5,
-    name: 'Neha Gupta',
-    email: 'neha@example.com',
-    address: '202 Hill View, Jalandhar',
-    distance: 0.9,
-    services: { 'Aromatherapy': 600, 'Essential Oil Massage': 650 },
-    profession: 'Aromatherapy',
-    time: '6mins away',
-    rating: 4.9,
-    image: require('../../assets/images/auth/therapist.png'),
-    latitude: 31.3260,
-    longitude: 75.5762,
-  },
-  {
-    id: 6,
-    name: 'Vikram Mehta',
-    email: 'vikram@example.com',
-    address: '303 Sports Complex, Bathinda',
-    distance: 1.5,
-    services: { 'Sports Massage': 700, 'Recovery Therapy': 750 },
-    profession: 'Sports massage',
-    time: '12mins away',
-    rating: 4.5,
-    image: require('../../assets/images/auth/therapist.png'),
-    latitude: 30.2110,
-    longitude: 74.9455,
-  },
-  {
-    id: 7,
-    name: 'Simran Kaur',
-    email: 'simran@example.com',
-    address: '404 Spa Road, Hoshiarpur',
-    distance: 0.6,
-    services: { 'Hot Stone Therapy': 800, 'Relaxation Massage': 600 },    
-    profession: 'Hot stone therapy',
-    time: '4mins away',
-    rating: 4.8,
-    image: require('../../assets/images/auth/therapist.png'),
-    latitude: 31.1471,
-    longitude: 75.3412,
-  },
-];
-
-const recentPlaces: RecentPlace[] = [
-  {
-    id: '1',
-    name: 'Office',
-    address: '2972 Westheimer Rd. Santa Ana, Illinois 85486',
-    distance: '2.7km'
-  },
-  {
-    id: '2',
-    name: 'Coffee shop',
-    address: '1901 Thornridge Cir. Shiloh, Hawaii 81063',
-    distance: '1.1km'
-  },
-  {
-    id: '3',
-    name: 'Shopping center',
-    address: '4140 Parker Rd. Allentown, New Mexico 31134',
-    distance: '4.9km'
-  },
-  {
-    id: '4',
-    name: 'Shopping mall',
-    address: '4140 Parker Rd. Allentown, New Mexico 31134',
-    distance: '4.0km'
-  }
-];
 
 export default function Home() {
-  const { userData } = useAuth(); const router = useRouter();
-  const params = useLocalSearchParams();  const [showCongratulationsModal, setShowCongratulationsModal] = useState<boolean>(!!params.showCongrats);
-  const [serviceProviders, setServiceProviders] = useState<ServiceProvider[]>([]);
-  const [isLoadingTherapists, setIsLoadingTherapists] = useState<boolean>(false);
+  const { userData } = useAuth();
+  const router = useRouter();
+  const params = useLocalSearchParams();
+  const [showSidebar, setShowSidebar] = useState<boolean>(false);
+  const [showCongratulationsModal, setShowCongratulationsModal] = useState<boolean>(!!params.showCongrats);
+  const [serviceProviders, setServiceProviders] = useState<Therapist[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [isLocationLoading, setIsLocationLoading] = useState<boolean>(false);
   const [selectedProvider, setSelectedProvider] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showInfoModal, setShowInfoModal] = useState<boolean>(false);
-  const [activeProvider, setActiveProvider] = useState<ServiceProvider | null>(null);
+  const [activeProvider, setActiveProvider] = useState<Therapist | null>(null);
   const [location, setLocation] = useState<LocationData>({
-    latitude: 30.7333,
-    longitude: 76.7794,
+    latitude: 13.7563, // Default to Bangkok
+    longitude: 100.5018,
     latitudeDelta: 0.0922,
     longitudeDelta: 0.0421,
   });
   const mapRef = useRef<any>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isSearchFocused, setIsSearchFocused] = useState<boolean>(false);
-  const [isSearchModalVisible, setIsSearchModalVisible] = useState<boolean>(false);
+  const [isSearchModalVisible, setIsSearchModalVisible] = useState<boolean>(false);  
+  const [services, setServices] = useState<Service[]>([
+    { id: 'foot', label: 'Foot' },
+    { id: 'thai', label: 'Thai' },
+    { id: 'oil', label: 'Oil' },
+    { id: 'aroma', label: 'Aroma' },
+    { id: '4_hands_oil', label: '4 hands oil' },
+    { id: 'pedicure', label: 'Pedicure/manicure' },
+    { id: 'nails', label: 'Nails' },
+    { id: 'hairfan', label: 'Hair fan' }
+  ]);
+  const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  const [isServicesLoading, setIsServicesLoading] = useState<boolean>(false);
   const [searchResults, setSearchResults] = useState<Service[]>([]);
   const [hasSearched, setHasSearched] = useState<boolean>(false);
   const [recentSearches] = useState<string[]>(['Thai Massage', 'Aromatherapy', 'Foot Massage']);
@@ -340,7 +162,7 @@ export default function Home() {
       id: '2',
       name: 'Oil',
       description: 'Oil Massage',
-      price: 10000,
+      price: 1000,
       currency: 'THB',
       selected: true,
       duration: '60 Min'
@@ -349,96 +171,69 @@ export default function Home() {
       id: '3',
       name: 'Full Body',
       description: 'Oil Massage',
-      price: 10000,
+      price: 1000,
       currency: 'THB',
       selected: false,
       duration: '60 Min'
     }
   ]);
+  const LOCATION_TIMEOUT = 10000; // 10 seconds timeout for location requests  const [isRetrying, setIsRetrying] = useState<boolean>(false);
+  const [recentPlaces, setRecentPlaces] = useState<Address[]>([]);
+
+  useEffect(() => {
+    fetchAddresses();
+  }, []);
+
+  const fetchAddresses = async () => {
+    try {
+      const addresses = await getCustomerAddresses();
+      setRecentPlaces(addresses);
+    } catch (error) {
+      console.error('Error fetching addresses:', error);
+    }
+  };
+
   useEffect(() => {
     if (userData?.role === 'therapist') {
       router.replace('/(home)/(therapist)/therapist_home');
       return;
     }
-  }, [userData]); 
-  
-  const fetchTherapistsForMap = async (lat: number, lng: number) => {
+
+    initializeLocation();
+  }, [userData]);
+
+  const initializeLocation = async () => {
     try {
-      setIsLoadingTherapists(true);
-
-      const defaultServices = ['oil', 'thai', 'foot', 'aromatherapy'];
-      const radius = 10000;
+      setLoading(true);
+      const { status } = await Location.requestForegroundPermissionsAsync();
       
-      const results = await searchTherapistsBasic(lat, lng, defaultServices, radius);
-      
-      const enhancedResults = results.map(therapist => ({
-        ...therapist,
-        time: `${Math.round(therapist.distance * 5)}mins away`,
-        rating: 4.5 + Math.random() * 0.5,
-        profession: getTherapistProfession(Object.keys(therapist.services))
-      }));
-      
-      setServiceProviders(enhancedResults);
-    } catch (error) {
-      console.error('Error fetching therapists for map:', error);
-
-      setServiceProviders(mockServiceProviders);
-    } finally {
-      setIsLoadingTherapists(false);
-    }
-  };
-  
-
-  const getTherapistProfession = (services: string[]): string => {
-    const lowerCaseServices = services.map(s => s.toLowerCase());
-    
-    if (lowerCaseServices.some(s => s.includes('massage') || s.includes('oil'))) {
-      return 'Massage Therapist';
-    } else if (lowerCaseServices.some(s => s.includes('yoga'))) {
-      return 'Yoga Instructor';
-    } else if (lowerCaseServices.some(s => s.includes('physical'))) {
-      return 'Physical Therapist';
-    } else if (lowerCaseServices.some(s => s.includes('aroma') || s.includes('essential'))) {
-      return 'Aromatherapist';
-    } else if (lowerCaseServices.some(s => s.includes('ayurved'))) {
-      return 'Ayurvedic Therapist';
-    } else {
-      return 'Wellness Professional';
-    }
-  };
-  
-  useEffect(() => {
-    (async () => {
-      let { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        setErrorMsg('Permission to access location was denied');
+        setErrorMsg('Please enable location services to find nearby therapists');
+        setLoading(false);
         return;
       }
 
       try {
-        setIsLocationLoading(true);
-
-        let currentLocation = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced
-        });
-
+        // Try to get current location, will automatically use cache if available
+        const currentLocation = await getCurrentLocation();
         const newRegion = {
           latitude: currentLocation.coords.latitude,
           longitude: currentLocation.coords.longitude,
           latitudeDelta: 0.0922,
           longitudeDelta: 0.0421,
-        };        
+        };
         setLocation(newRegion);
-        
 
-        fetchTherapistsForMap(currentLocation.coords.latitude, currentLocation.coords.longitude);
-        
+        await searchTherapists(currentLocation.coords.latitude, currentLocation.coords.longitude, [], 10000)
+          .then((results) => setServiceProviders(results))
+          .catch((error) => console.error('Error fetching therapists:', error));
+
+        // Get address for display
         try {
           const reverseGeocode = await Location.reverseGeocodeAsync({
             latitude: currentLocation.coords.latitude,
             longitude: currentLocation.coords.longitude
           });
-
 
           if (reverseGeocode.length > 0) {
             const location = reverseGeocode[0];
@@ -453,8 +248,6 @@ export default function Home() {
             ].filter(Boolean);
 
             const formattedAddress = addressParts.join(', ');
-
-
             setSelectedAddress({
               name: 'Current location',
               address: formattedAddress,
@@ -463,43 +256,29 @@ export default function Home() {
             });
           }
         } catch (error) {
-          console.error('Error getting address from coordinates:', error);
+          console.error('Error getting address:', error);
         }
-
-        Location.watchPositionAsync(
-          {
-            accuracy: Location.Accuracy.High,
-            timeInterval: 10000,
-            distanceInterval: 10,
-          },
-          (newLocation) => {
-            const region = {
-              latitude: newLocation.coords.latitude,
-              longitude: newLocation.coords.longitude,
-              latitudeDelta: 0.0922,
-              longitudeDelta: 0.0421,
-            };
-            setLocation(region);
-          }
-        );
-
-        setTimeout(() => {
-          setLoading(false);
-        }, 10000);
-      } catch (error) {
-        console.error('Error getting current location:', error);
-        setSelectedAddress({
-          name: 'Current location',
-          address: 'Unable to determine current location'
+      } catch (error: unknown) {
+        console.error('Error getting location:', error);
+        const errorMessage = error instanceof Error && error.message === 'Location request timed out'
+          ? 'Location services are responding slowly. Please try again.'
+          : 'Unable to get your location. Please check your location settings.';
+        
+        setErrorMsg(errorMessage);
+        
+        // Use default Bangkok location as fallback
+        setLocation({
+          latitude: 13.7563,
+          longitude: 100.5018,
+          latitudeDelta: 0.0922,
+          longitudeDelta: 0.0421,
         });
-        setLoading(false);
-      } finally {
-
-        setIsLocationLoading(false);
       }
-    })();
-  }, []);
-
+    } finally {
+      setLoading(false);
+      setIsLocationLoading(false);
+    }
+  };
   useEffect(() => {
     if (params.showCongrats === 'true') {
       setShowCongratulationsModal(true);
@@ -515,7 +294,7 @@ export default function Home() {
 
   const centerOnUser = () => {
     if (Platform.OS !== 'web' && mapRef.current) {
-      mapRef.current?.animateToRegion(location, 10000);
+      mapRef.current?.animateToRegion(location, 1000);
     }
   };
 
@@ -549,60 +328,72 @@ export default function Home() {
           <Marker
             key={provider.id}
             coordinate={{
-              latitude: provider.latitude,
-              longitude: provider.longitude,
+              latitude: provider.address.coordinates.latitude,
+              longitude: provider.address.coordinates.longitude,
             }}
             onPress={() => handleMarkerPress(provider)}
             image={require('../../assets/images/marker.png')}
-          >
-          </Marker>
+          />
         ))}
       </MapView>
     );
+  };  const searchTherapistsWithServices = async (latitude: number, longitude: number, selectedServices: string[]) => {
+    try {
+      setIsLocationLoading(true);
+      const servicesParam = selectedServices.join(',');
+      const results = await searchTherapists(latitude, longitude, selectedServices, 10000);
+      setServiceProviders(results);
+    } catch (error) {
+      console.error('Error fetching therapists:', error);
+      setServiceProviders([]);
+    } finally {
+      setIsLocationLoading(false);
+    }
   };
-  const handleSearch = async () => {
+
+  const toggleServiceSelection = (serviceId: string) => {
+    setSelectedServices(prev => {
+      if (prev.includes(serviceId)) {
+        return prev.filter(id => id !== serviceId);
+      }
+      return [...prev, serviceId];
+    });
+
+    setServices(prev => prev.map(service => 
+      service.id === serviceId 
+        ? { ...service, selected: !service.selected } 
+        : service
+    ));
+
+    setSearchResults(prev => prev.map(service =>
+      service.id === serviceId
+        ? { ...service, selected: !service.selected }
+        : service
+    ));
+  };
+
+  const handleSearch = () => {
     setHasSearched(true);
-    setIsLoadingTherapists(true);
-    
-    if (!searchQuery.trim()) {
-      setSearchResults([]);
-      setIsLoadingTherapists(false);
+    if (!searchQuery.trim() && selectedServices.length === 0) {
+      setSearchResults(services);
       return;
     }
 
-    try {
+    const query = searchQuery.toLowerCase().trim();
+    const results = services.filter(service => {
+      const matchesQuery = service.label.toLowerCase().includes(query);
+      const matchesSelection = selectedServices.length === 0 || selectedServices.includes(service.id);
+      return matchesQuery && matchesSelection;
+    });
+    setSearchResults(results);
 
-      const query = searchQuery.toLowerCase().trim();
-      const localResults = massageServices.filter(service =>
-        service.name.toLowerCase().includes(query) ||
-        service.description.toLowerCase().includes(query)
+    // Search for therapists if we have selected services and location
+    if (selectedServices.length > 0 && selectedAddress.latitude && selectedAddress.longitude) {
+      searchTherapistsWithServices(
+        selectedAddress.latitude,
+        selectedAddress.longitude,
+        selectedServices
       );
-      
-      setSearchResults(localResults);
-      
-      const searchTerms = query.split(/[\s,]+/).filter(term => term.length > 2);
-      if (searchTerms.length > 0 && location.latitude && location.longitude) {
-        const radius = 10000; 
-        const therapistResults = await searchTherapistsBasic(
-          location.latitude,
-          location.longitude,
-          searchTerms,
-          radius
-        );
-        
-        const enhancedResults = therapistResults.map(therapist => ({
-          ...therapist,
-          time: `${Math.round(therapist.distance * 5)}mins away`,
-          rating: 4.5 + Math.random() * 0.5,
-          profession: getTherapistProfession(Object.keys(therapist.services))
-        }));
-        
-        setServiceProviders(enhancedResults);
-      }
-    } catch (error) {
-      console.error('Error during search:', error);
-    } finally {
-      setIsLoadingTherapists(false);
     }
   };
 
@@ -615,56 +406,24 @@ export default function Home() {
 
   const handleSearchButtonPress = () => {
     setIsSearchModalVisible(true);
-    setSearchResults(massageServices);
+    setSearchResults(services);
     setHasSearched(false);
   };
-  const handleSearchItemPress = async (searchTerm: string) => {
+
+  const handleSearchItemPress = (searchTerm: string) => {
     setSearchQuery(searchTerm);
-    setHasSearched(true);
-    setIsLoadingTherapists(true);    try {
-      const query = searchTerm.toLowerCase().trim();
-      const localResults = massageServices.filter(service =>
-        service.name.toLowerCase().includes(query) ||
-        service.description.toLowerCase().includes(query)
-      );
-      
-      setSearchResults(localResults);
-      
+    setHasSearched(true);    const query = searchTerm.toLowerCase().trim();
+    const results = services.filter((service: Service) =>
+      service.label.toLowerCase().includes(query)
+    );
 
-      if (location.latitude && location.longitude) {
-
-        const serviceTerms = query.split(/[\s,]+/).filter(term => term.length > 2);
-        
-        if (serviceTerms.length > 0) {
-          const radius = 10000; 
-          const therapistResults = await searchTherapistsBasic(
-            location.latitude,
-            location.longitude,
-            serviceTerms,
-            radius
-          );
-          
-
-          const enhancedResults = therapistResults.map(therapist => ({
-            ...therapist,
-            time: `${Math.round(therapist.distance * 5)}mins away`,
-            rating: 4.5 + Math.random() * 0.5,
-            profession: getTherapistProfession(Object.keys(therapist.services))
-          }));
-          
-          setServiceProviders(enhancedResults);
-        }
-      }
-    } catch (error) {
-      console.error('Error during search item selection:', error);
-    } finally {
-      setIsLoadingTherapists(false);
-    }
+    setSearchResults(results);
   };
-
   const handleServicePress = (service: Service) => {
     setIsAddressModalVisible(true);
-  }; const [locationController, setLocationController] = useState<AbortController | null>(null);
+  }; 
+  
+  const [locationController, setLocationController] = useState<AbortController | null>(null);
 
   const handleSelectCurrentLocation = async () => {
     setIsLocationLoading(true);
@@ -674,15 +433,10 @@ export default function Home() {
       address: 'Fetching your location...'
     });
 
-    const controller = new AbortController();
-    setLocationController(controller);
-
     try {
-      const currentLocation = await Location.getCurrentPositionAsync({
-        accuracy: Location.Accuracy.Highest,
-        mayShowUserSettingsDialog: true
-      });
-
+      // Use our improved getCurrentLocation function
+      const currentLocation = await getCurrentLocation(false);
+      // Get address for the location
       const reverseGeocode = await Location.reverseGeocodeAsync({
         latitude: currentLocation.coords.latitude,
         longitude: currentLocation.coords.longitude
@@ -692,15 +446,11 @@ export default function Home() {
       if (reverseGeocode.length > 0) {
         const location = reverseGeocode[0];
         const addressParts = [
-          location.name,
           location.street,
-          location.district,
           location.city,
           location.region,
-          location.postalCode,
           location.country
         ].filter(Boolean);
-
         formattedAddress = addressParts.join(', ');
       }
 
@@ -715,33 +465,35 @@ export default function Home() {
       setIsConfirmLocationModalVisible(true);
     } catch (error) {
       console.error('Error getting current location:', error);
+      const errorMessage = error instanceof Error && error.message === 'Location request timed out'
+        ? 'Location services are responding slowly. Please try again.'
+        : 'Unable to get your location. Please check your location settings.';
+        
       setSelectedAddress({
         name: 'Current location',
-        address: 'Unable to determine current location'
+        address: errorMessage
       });
-      setIsAddressModalVisible(false);
-      setIsConfirmLocationModalVisible(true);
+
     } finally {
       setIsLocationLoading(false);
       setLocationController(null);
     }
   };
 
-  const handleSelectRecentPlace = (place: RecentPlace) => {
+  const handleSelectRecentPlace = (place: Address) => {
     setSelectedAddress({
       name: place.name,
-      address: place.address
+      address: place.address,
+      latitude: parseFloat(place.latitude),
+      longitude: parseFloat(place.longitude)
     });
     setIsAddressModalVisible(false);
     setIsConfirmLocationModalVisible(true);
   };
-
   const handleConfirmLocation = () => {
     setIsConfirmLocationModalVisible(false);
     setIsTimeSlotModalVisible(true);
-  };
-  const toggleServiceSelection = (id: string) => {
-
+  };const toggleAvailableService = (id: string) => {
     setShowFromDropdown(false);
     setShowToDropdown(false);
 
@@ -767,42 +519,33 @@ export default function Home() {
     return availableServices
       .filter(service => service.selected)
       .reduce((total, service) => total + service.price, 0);
-  };  const handleConfirmDurationAndServices = () => {    
+  };  const handleConfirmDurationAndServices = () => {
     setIsTimeSlotModalVisible(false);
-    setIsSearchModalVisible(false);
-
-    const selectedServicesList = availableServices
-      .filter(service => service.selected)
-      .map(service => ({
-        id: service.id,
-        name: service.name,
-        description: service.description,
-        price: service.price,
-        currency: service.currency,
-        duration: service.duration
-      }));
     
-
-      const searchRadius = 10000;
-    
-
-      const timeSlotFrom = fromTime;
-      const timeSlotTo = toTime;
-    
+    if (selectedAddress.latitude && selectedAddress.longitude) {
+      const selectedServicesData = services
+        .filter(s => selectedServices.includes(s.id))
+        .map(s => ({
+          id: s.id,
+          name: s.label,
+          description: '',
+          price: 0,
+          currency: 'THB',
+          duration: '60 Min'
+        }));
 
       router.push({
-      pathname: '/(home)/finding_therapist',
-      params: {
-        services: JSON.stringify(selectedServicesList),
-        total: calculateTotal().toString(),
-        latitude: location.latitude.toString(),
-        longitude: location.longitude.toString(),
-        radius: searchRadius.toString(),
-        fromTime: timeSlotFrom,
-        toTime: timeSlotTo,
-        selectedDate: selectedDate
-      }
-    });
+        pathname: '/available_therapist',
+        params: {
+          latitude: selectedAddress.latitude.toString(),
+          longitude: selectedAddress.longitude.toString(),
+          services: JSON.stringify(selectedServicesData),
+          radius: '10000'
+        }
+      });
+    } else {
+      setIsAddressModalVisible(true);
+    }
   };
 
   const handleTimeSlotSelect = (id: string) => {
@@ -843,21 +586,15 @@ export default function Home() {
   const renderServiceItem = ({ item }: { item: Service }) => (
     <TouchableOpacity
       className="flex-row items-center py-4 border-b border-gray-100"
-      onPress={() => handleServicePress(item)}
+      onPress={() => toggleServiceSelection(item.id)}
     >
-      <View className="h-6 w-6 mr-2">
-        <Ionicons name="time-outline" size={20} color="#333" />
+      <View className="h-6 w-6 mr-2 border border-gray-300 rounded items-center justify-center">
+        {item.selected && <Ionicons name="checkmark" size={16} color="#9E39BF" />}
       </View>
       <View className="flex-1">
-        <Text className="text-base font-medium">{item.name}</Text>
-        {item.location ? (
-          <Text className="text-xs text-gray-500">{item.location}</Text>
-        ) : null}
+        <Text className="text-base font-medium">{item.label}</Text>
       </View>
-      <Text className="text-base font-medium">
-        {item.currency} {item.price}
-      </Text>    
-      </TouchableOpacity>
+    </TouchableOpacity>
   );
 
   const renderServicesList = () => (
@@ -866,10 +603,56 @@ export default function Home() {
         <Text className="text-lg font-bold">Our Services</Text>
       </View>
       <FlatList
-        data={searchResults}
+        data={searchResults.length > 0 ? searchResults : services}
         keyExtractor={(item) => item.id}
         renderItem={renderServiceItem}
         showsVerticalScrollIndicator={false}
+        ListFooterComponent={() => (
+          selectedServices.length > 0 ? (
+            <View className="px-4 pb-6">
+              <TouchableOpacity
+                className="bg-primary rounded-lg py-4 mt-4"
+                onPress={() => {                 
+                   if (selectedAddress.latitude && selectedAddress.longitude) {
+                    const selectedServicesData = services
+                      .filter(s => selectedServices.includes(s.id))
+                      .map(s => ({
+                        id: s.id,
+                        name: s.label,
+                        description: '',
+                        price: 0,
+                        currency: 'THB',
+                        duration: '60 Min'
+                      }));
+                    
+                    const navigationParams = {
+                      latitude: selectedAddress.latitude.toString(),
+                      longitude: selectedAddress.longitude.toString(),
+                      services: JSON.stringify(selectedServicesData),
+                      radius: '10000'
+                    };
+                        router.push({
+                      pathname: '/available_therapist',
+                      params: navigationParams
+                    });
+                    
+                    setSearchResults([]);
+                    setHasSearched(false);
+                    setServiceProviders([]);
+                    setIsSearchModalVisible(false);
+                  } else {
+                    setIsSearchModalVisible(false);
+                    setIsAddressModalVisible(true);
+                  }
+                }}
+              >
+                <Text className="text-white font-semibold text-center">
+                  Search Therapists ({selectedServices.length} services selected)
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null
+        )}
       />
     </View>
   );
@@ -919,35 +702,47 @@ export default function Home() {
                 </TouchableOpacity>
               ) : null}
             </View>
-          </View>          {hasSearched ? (
+          </View>          
+          {hasSearched ? (
             <View className="mb-2 flex-row items-center justify-between">
               <Text className="text-base font-bold text-gray-800">
                 Results for <Text className='text-primary font-bold'>"{searchQuery}" </Text>
               </Text>
-              <View className="flex-row items-center">
-                {isLoadingTherapists && (
-                  <ActivityIndicator size="small" color="#9E39BF" style={{ marginRight: 8 }} />
-                )}
-                <Text className="font-bold text-primary"> {searchResults.length} found</Text>
-              </View>
+              <Text className="font-bold text-primary"> {searchResults.length} found</Text>
             </View>
           ) : (
             <>
               <View className="mb-3">
                 <Text className="text-lg font-bold mb-3">Our Services</Text>
                 <FlatList
-                  data={massageServices.slice(0, 4)}
+                  data={services}
                   keyExtractor={(item) => item.id}
                   renderItem={renderServiceItem}
-                  scrollEnabled={false}
+                  scrollEnabled={true}
+                  className="mb-4"
                 />
               </View>
             </>
           )}
+          
+
+          {selectedServices.length > 0 && (
+            <View className="px-4 pb-6">              
+            <TouchableOpacity
+                className="bg-primary rounded-lg py-4 mt-4"
+                onPress={() => {
+                  setIsSearchModalVisible(false);
+                  setIsAddressModalVisible(true);
+                }}
+              >
+                <Text className="text-white font-semibold text-center">
+                  Search Therapists ({selectedServices.length} services selected)
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
-        {hasSearched && (
-          searchResults.length > 0 ? renderServicesList() : renderNotFound()
-        )}
+        {hasSearched && searchResults.length === 0 && renderNotFound()}
       </View>
     </Modal>
   );
@@ -998,14 +793,11 @@ export default function Home() {
             )}
           </TouchableOpacity>
 
-          <Text className="text-base text-gray-600 mb-3">Recent places</Text>
-
-          <FlatList
-            data={recentPlaces}
-            keyExtractor={item => item.id}
-            scrollEnabled={true}
-            renderItem={({ item }) => (
+          <Text className="text-base text-gray-600 mb-3">Recent places</Text>         
+           <ScrollView className="max-h-64">
+            {recentPlaces.map((item) => (
               <TouchableOpacity
+                key={item.id}
                 className="flex-row py-3"
                 onPress={() => handleSelectRecentPlace(item)}
                 disabled={isLocationLoading}
@@ -1029,52 +821,12 @@ export default function Home() {
                     {item.address}
                   </Text>
                 </View>
-                <Text
-                  className={`text-sm self-center ${isLocationLoading ? "text-gray-300" : "text-gray-500"}`}
-                >
-                  {item.distance}
-                </Text>
               </TouchableOpacity>
-            )}
-            ItemSeparatorComponent={() => <View className="border-b border-gray-100" />}
-          />
-        </View>
-      </View>
-    </Modal>
-  );
-
-  const renderConfirmLocationModal = () => (
-    <Modal
-      visible={isConfirmLocationModalVisible}
-      transparent={true}
-      animationType="slide"
-      onRequestClose={() => setIsConfirmLocationModalVisible(false)}
-    >
-      <View className="flex-1 justify-end bg-black/30">
-        <View className="bg-white rounded-t-3xl px-4 pt-4 pb-7">
-          <View className="w-16 h-1 bg-gray-300 rounded-full self-center mb-4" />
+            ))}
+          </ScrollView>
 
           <TouchableOpacity
-            className="absolute right-4 top-4"
-            onPress={() => setIsConfirmLocationModalVisible(false)}
-          >
-            <Ionicons name="close" size={24} color="#888" />
-          </TouchableOpacity>
-
-          <Text className="text-xl font-medium text-center mb-6">Select address</Text>
-
-          <View className="flex-row items-start mb-7">
-            <View className="w-8 h-8 items-center justify-center mt-1">
-              <Ionicons name="location" size={24} color="#F14336" />
-            </View>
-            <View className="flex-1 ml-2">
-              <Text className="text-base font-medium">{selectedAddress.name}</Text>
-              <Text className="text-sm text-gray-500">{selectedAddress.address}</Text>
-            </View>
-          </View>
-
-          <TouchableOpacity
-            className="bg-primary rounded-xl py-4 items-center"
+            className="bg-primary rounded-xl py-4 items-center mt-4"
             onPress={handleConfirmLocation}
           >
             <Text className="text-white font-semibold">Confirm Location</Text>
@@ -1083,6 +835,105 @@ export default function Home() {
       </View>
     </Modal>
   );
+
+  const renderConfirmLocationModal = () => {
+    const handleConfirm = () => {
+      setIsConfirmLocationModalVisible(false);
+      setIsTimeSlotModalVisible(true);
+    };
+
+    return (
+      <Modal
+        visible={isConfirmLocationModalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setIsConfirmLocationModalVisible(false)}
+      >
+        <View className="flex-1 justify-end bg-black/30">
+          <View className="bg-white rounded-t-3xl p-6">
+            <View className="w-16 h-1 bg-gray-300 rounded-full self-center mb-4" />
+
+            <View className="flex-row items-start mb-7">
+              <View className="w-8 h-8 items-center justify-center mt-1">
+                <Ionicons name="location" size={24} color="#F14336" />
+              </View>
+              <View className="flex-1 ml-2">
+                <Text className="text-base font-medium">{selectedAddress.name}</Text>
+                <Text className="text-sm text-gray-500">{selectedAddress.address}</Text>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              className="bg-primary rounded-lg py-4 items-center"
+              onPress={handleConfirm}
+            >
+              <Text className="text-white font-semibold">Confirm Location</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
+
+  const renderInfoModal = () => {
+    if (!activeProvider) {
+      return null;
+    }
+
+    return (
+      <Modal
+        visible={showInfoModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setShowInfoModal(false)}
+      >
+        <View className="flex-1 justify-end bg-black/50">
+          <View className="bg-white rounded-t-2xl p-4 shadow-lg">
+            <View className="flex-row justify-between items-center mb-4">
+              <Text className="text-xl font-bold">Therapist Details</Text>
+              <TouchableOpacity onPress={() => setShowInfoModal(false)}>
+                <Ionicons name="close" size={24} color="black" />
+              </TouchableOpacity>
+            </View>
+
+            <View className="mb-4">
+              <View className="flex-row items-center mb-4">
+                <View className="w-12 h-12 bg-primary rounded-full items-center justify-center">
+                  <Text className="text-white text-xl font-bold">{activeProvider?.name?.[0] ?? '?'}</Text>
+                </View>
+                <View className="ml-4 flex-1">
+                  <Text className="text-lg font-bold">{activeProvider?.name ?? 'Unknown Provider'}</Text>
+                  <View className="flex-row items-center mt-1">
+                    <Ionicons name="location" size={14} color="#9E39BF" />
+                    <Text className="ml-1 text-gray-500">{activeProvider?.distance?.toFixed(1) ?? '?'} km away</Text>
+                  </View>
+                </View>
+              </View>
+
+              <View className="border-t border-gray-200 pt-4 mb-4">
+                <Text className="text-lg font-semibold mb-2">Available Services</Text>
+                <View className="gap-2">
+                  {Object.entries(activeProvider?.services ?? {}).map(([service, price]) => (
+                    <View key={service} className="flex-row justify-between py-2 border-b border-gray-100">
+                      <Text className="text-gray-700 capitalize">{service.replace(/_/g, ' ')}</Text>
+                      <Text className="font-medium">THB {(price as number).toFixed(2)}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+
+              <View className="border-t border-gray-200 pt-4">
+                <Text className="text-lg font-semibold mb-2">Location</Text>
+                <Text className="text-gray-600">
+                  ({activeProvider?.address?.coordinates?.latitude ?? 0}, {activeProvider?.address?.coordinates?.longitude ?? 0})
+                </Text>
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
 
   const renderTimeSlotAndServicesModal = () => (
     <Modal
@@ -1175,7 +1026,8 @@ export default function Home() {
                             setToTime(`${endHour.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')} ${endPeriod}`);
                           }}
                         >
-                          <Text className={fromTime === slot.time ? 'text-purple-700' : 'text-gray-800'}>{slot.time}</Text>
+                          <Text className={fromTime === slot.time ? 'text-purple-700' : 'text-gray-800'}>{slot.time}
+                          </Text>
                         </TouchableOpacity>
                       ))}
                     </ScrollView>
@@ -1210,7 +1062,8 @@ export default function Home() {
                             setShowToDropdown(false);
                           }}
                         >
-                          <Text className={toTime === slot.time ? 'text-purple-700' : 'text-gray-800'}>{slot.time}</Text>
+                          <Text className={toTime === slot.time ? 'text-purple-700' : 'text-gray-800'}>{slot.time}
+                          </Text>
                         </TouchableOpacity>
                       ))}
                     </ScrollView>
@@ -1227,7 +1080,7 @@ export default function Home() {
               <View key={service.id} className="mb-5">
                 <View className="flex-row items-center mb-1 border border-gray-200 p-3 rounded-lg">
                   <TouchableOpacity
-                    onPress={() => toggleServiceSelection(service.id)}
+                    onPress={() => toggleAvailableService(service.id)}
                     className={`w-6 h-6 rounded ${service.selected ? "bg-[#9E39BF]" : "border border-gray-300"} items-center justify-center mr-3`}
                   >
                     {service.selected && <Ionicons name="checkmark" size={18} color="white" />}
@@ -1346,14 +1199,77 @@ export default function Home() {
   const toggleSidebar = () => {
     setIsSidebarOpen(!isSidebarOpen);
   };
+  const fetchTherapists = async (lat: number, lng: number) => {
+    try {
+      setIsLocationLoading(true);
+      const results = await searchTherapists(lat, lng, [], 10000);
+      setServiceProviders(results);
+    } catch (error) {
+      console.error('Error fetching therapists:', error);
+      setServiceProviders([]);
+    } finally {
+      setIsLocationLoading(false);
+    }
+  };
 
   return (
     <View className="flex-1" style={{ marginTop: RNStatusBar.currentHeight || 0 }}>
-      <StatusBar style="dark" />
+      <StatusBar style="dark" />      
       {loading ? (
         <View className="flex-1 justify-center items-center">
           <ActivityIndicator size="large" color="#9E39BF" />
           <Text className="mt-4 text-gray-600 text-base">Loading map and location data...</Text>
+        </View>
+      ) : errorMsg ? (
+        <View className="flex-1">
+          <View className="absolute top-0 left-0 right-0 flex-row justify-between py-2 px-4 z-10">
+            <TouchableOpacity
+              className="w-10 h-10 bg-primary-2 rounded-lg items-center justify-center shadow-sm"
+              onPress={toggleSidebar}
+            >
+              <Ionicons name="menu" size={22} color="#333" />
+            </TouchableOpacity>
+          </View>
+
+          <View className="flex-1 justify-center items-center px-4">
+            <View className="w-16 h-16 bg-red-100 rounded-full items-center justify-center mb-4">
+              <Ionicons name="alert-circle" size={32} color="#EF4444" />
+            </View>
+            <Text className="text-lg font-semibold text-center mb-2">Location Services Disabled</Text>
+            <Text className="text-gray-500 text-center mb-6">{errorMsg}</Text>
+            <TouchableOpacity
+              className="bg-primary px-6 py-3 rounded-lg"
+              onPress={() => {
+                setErrorMsg(null);
+                setLoading(true);
+                Location.requestForegroundPermissionsAsync().then(({ status }) => {
+                  if (status === 'granted') {
+                    Location.getCurrentPositionAsync({
+                      accuracy: Location.Accuracy.Balanced
+                    }).then(location => {
+                      const newRegion = {
+                        latitude: location.coords.latitude,
+                        longitude: location.coords.longitude,
+                        latitudeDelta: 0.0922,
+                        longitudeDelta: 0.0421,
+                      };
+                      setLocation(newRegion);
+                      fetchTherapists(location.coords.latitude, location.coords.longitude);
+                    }).catch(err => {
+                      setErrorMsg('Unable to get your location. Please check your device settings.');
+                    }).finally(() => {
+                      setLoading(false);
+                    });
+                  } else {
+                    setErrorMsg('Location permission is required to find nearby therapists');
+                    setLoading(false);
+                  }
+                });
+              }}
+            >
+              <Text className="text-white font-semibold">Retry</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       ) : (
         <View className="flex-1">
@@ -1370,7 +1286,7 @@ export default function Home() {
                 onPress={handleSearchButtonPress}
               >
                 <Ionicons name="search" size={22} color="#333" />
-              </TouchableOpacity>              
+              </TouchableOpacity>
               <TouchableOpacity
                 className="w-10 h-10 bg-primary-2 rounded-lg items-center justify-center shadow-sm"
                 onPress={() => router.push('/(home)/notification')}
@@ -1378,7 +1294,9 @@ export default function Home() {
                 <Ionicons name="notifications" size={22} color="#333" />
               </TouchableOpacity>
             </View>
-          </View>          {!isSearchFocused ? (
+          </View>
+
+          {!isSearchFocused ? (
             <>
               {renderMapOrPlaceholder()}
               <TouchableOpacity
@@ -1387,13 +1305,6 @@ export default function Home() {
               >
                 <Ionicons name="locate" size={24} color="black" />
               </TouchableOpacity>
-              
-              {isLoadingTherapists && (
-                <View className="absolute top-16 right-5 bg-white p-2 rounded-lg shadow-md">
-                  <ActivityIndicator size="small" color="#9E39BF" />
-                  <Text className="text-xs mt-1">Loading therapists...</Text>
-                </View>
-              )}
             </>
           ) : (
             <View className="flex-1 bg-white pt-16">
@@ -1449,6 +1360,7 @@ export default function Home() {
           {renderConfirmLocationModal()}
           {renderTimeSlotAndServicesModal()}
           {renderFindingTherapistScreen()}
+          {renderInfoModal()}
         </View>
       )}
 
@@ -1504,48 +1416,39 @@ export default function Home() {
               </TouchableOpacity>
             </View>
 
-            {activeProvider && (
-              <View className="mb-4">                <View className="flex-row items-center mb-4">
-                  <Image
-                    source={typeof activeProvider.image === 'string' ? { uri: activeProvider.image } : activeProvider.image}
-                    className="w-20 h-20 rounded-lg"
-                  />
-                  <View className="ml-4 flex-1">
-                    <Text className="text-lg font-bold">{activeProvider.name}</Text>
-                    <Text className="text-gray-600">{activeProvider.profession || ''}</Text>
-                    <View className="flex-row items-center mt-1">
-                      <Ionicons name="star" size={16} color="#FFCC00" />
-                      <Text className="ml-1 font-medium">{activeProvider.rating}</Text>
-                      <View className="flex-row items-center ml-4">
-                        <Ionicons name="location" size={14} color="#9E39BF" />
-                        <Text className="ml-1 text-gray-500">{activeProvider.distance} • {activeProvider.time}</Text>
-                      </View>
-                    </View>
+            <View className="mb-4">
+              <View className="flex-row items-center mb-4">
+                <View className="w-12 h-12 bg-primary rounded-full items-center justify-center">
+                  <Text className="text-white text-xl font-bold">{activeProvider?.name?.[0] ?? '?'}</Text>
+                </View>
+                <View className="ml-4 flex-1">
+                  <Text className="text-lg font-bold">{activeProvider?.name ?? 'Unknown Provider'}</Text>
+                  <View className="flex-row items-center mt-1">
+                    <Ionicons name="location" size={14} color="#9E39BF" />
+                    <Text className="ml-1 text-gray-500">{activeProvider?.distance?.toFixed(1) ?? '?'} km away</Text>
                   </View>
                 </View>
-
-                <View className="border-t border-gray-200 pt-4 mb-4">
-                  <Text className="text-lg font-semibold mb-2">About</Text>                  <Text className="text-gray-600 mb-4">
-                    Experienced {(activeProvider.profession || 'therapist').toLowerCase()} with over 5 years of professional experience. Specialized in various techniques to provide relaxation and therapeutic benefits.
-                  </Text>
-                </View>
-
-                <View className="flex-row justify-between mb-4">
-                  <TouchableOpacity className="flex-row items-center justify-center bg-gray-100 rounded-lg py-3 px-5">
-                    <Ionicons name="chatbubble-outline" size={20} color="#9E39BF" />
-                    <Text className="ml-2 font-medium">Chat</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity className="flex-row items-center justify-center bg-gray-100 rounded-lg py-3 px-5">
-                    <Ionicons name="call-outline" size={20} color="#9E39BF" />
-                    <Text className="ml-2 font-medium">Call</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <TouchableOpacity className="bg-primary rounded-lg py-4 items-center">
-                  <Text className="text-white font-bold">Book Now</Text>
-                </TouchableOpacity>
               </View>
-            )}
+
+              <View className="border-t border-gray-200 pt-4 mb-4">
+                <Text className="text-lg font-semibold mb-2">Available Services</Text>
+                <View className="gap-2">
+                  {Object.entries(activeProvider?.services ?? {}).map(([service, price]) => (
+                    <View key={service} className="flex-row justify-between py-2 border-b border-gray-100">
+                      <Text className="text-gray-700 capitalize">{service.replace(/_/g, ' ')}</Text>
+                      <Text className="font-medium">THB {(price as number).toFixed(2)}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+
+              <View className="border-t border-gray-200 pt-4">
+                <Text className="text-lg font-semibold mb-2">Location</Text>
+                <Text className="text-gray-600">
+                  ({activeProvider?.address?.coordinates?.latitude ?? 0}, {activeProvider?.address?.coordinates?.longitude ?? 0})
+                </Text>
+              </View>
+            </View>
           </View>
         </View>
       </Modal>

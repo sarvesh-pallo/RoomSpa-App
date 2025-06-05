@@ -37,10 +37,7 @@ export class TokenManager {
       clearInterval(this.refreshTimer);
     }
 
-    console.log('Starting token refresh loop');
-      // Schedule a refresh every 3 minutes to be more proactive
-    // This ensures we refresh before the token expires
-    this.refreshTimer = setInterval(async () => {
+    console.log('Starting token refresh loop');    this.refreshTimer = setInterval(async () => {
       console.log('Token refresh timer triggered');
       const token = await getAuthToken();
       if (!token) {
@@ -48,12 +45,9 @@ export class TokenManager {
         this.stopRefreshLoop();
         return;
       }
-      
-      // Force refresh to ensure we get a fresh token
-      const result = await this.validateAndRefreshToken(true);
+        const result = await this.validateAndRefreshToken(true);
       if (!result.isValid) {
         console.log('Token refresh failed, attempting one more time...');
-        // Try one more time with a delay
         await new Promise(resolve => setTimeout(resolve, 1000));
         const retryResult = await this.validateAndRefreshToken(true);
         if (!retryResult.isValid) {
@@ -61,7 +55,7 @@ export class TokenManager {
           this.stopRefreshLoop();
         }
       }
-    }, 3 * 60 * 1000); // Check every 3 minutes
+    }, 3 * 60 * 1000);
   }
 
   private stopRefreshLoop() {
@@ -70,9 +64,7 @@ export class TokenManager {
       this.refreshTimer = null;
     }
   }  
-  private startPeriodicValidation() {
-    // Check token validity every 5 minutes
-    const VALIDATION_INTERVAL = 5 * 60 * 1000;
+  private startPeriodicValidation() {    const VALIDATION_INTERVAL = 5 * 60 * 1000;
     
     this.validationInterval = setInterval(async () => {
       console.log('Periodic validation: checking token validity...');
@@ -99,9 +91,7 @@ export class TokenManager {
       this.isRefreshing = true;
       console.log('Validating token...');
       
-      try {
-        // Get the latest token from storage
-        const token = await getAuthToken();
+      try {        const token = await getAuthToken();
         if (!token) {
           console.log('No token available');
           return { isValid: false, token: null };

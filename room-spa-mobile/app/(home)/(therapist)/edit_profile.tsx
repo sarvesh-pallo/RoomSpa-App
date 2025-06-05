@@ -64,7 +64,7 @@ const EditTherapistProfile = () => {
         { id: 'thai', name: 'Thai', selected: false, price: 0 },
         { id: 'oil', name: 'Oil', selected: false, price: 0 },
         { id: 'aroma', name: 'Aroma', selected: false, price: 0 },
-        { id: '4hands', name: '4 hands oil', selected: false, price: 0 },
+        { id: '4_hands_oil', name: '4 hands oil', selected: false, price: 0 },
         { id: 'pedicure', name: 'Pedicure/manicure', selected: false, price: 0 },
         { id: 'nails', name: 'Nails', selected: false, price: 0 },
         { id: 'hairfan', name: 'Hair fan', selected: false, price: 0 }

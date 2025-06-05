@@ -6,7 +6,23 @@
       "@/*": [
         "./*"
       ]
-    }
+    },
+    "types": [
+      "node",
+      "jest",
+      "babel__core",
+      "babel__generator",
+      "babel__template",
+      "babel__traverse",
+      "jsdom",
+      "stack-utils",
+      "tough-cookie"
+    ],
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true
   },
   "include": [
     "**/*.ts",

@@ -10,23 +10,15 @@ interface TokenResponse {
 
 export const verifyToken = async (token: string, skipServerVerification: boolean = false): Promise<boolean> => {
   try {
-    if (!token) {
-      console.log('No token provided for verification');
-      return false;
-    }
-
-    // For fresh logins, we can skip server verification and trust the token we just received
-    if (skipServerVerification) {
-      console.log('Skipping server verification for fresh token');
+    if (!token) {      return false;
+    }    if (skipServerVerification) {
       return true;
     }
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-    try {
-      console.log('Sending token verification request');
-      const response = await fetch(`${API_BASE_URL}/verify-token/`, {
+    try {      const response = await fetch(`${API_BASE_URL}/verify-token/`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -37,15 +29,8 @@ export const verifyToken = async (token: string, skipServerVerification: boolean
         signal: controller.signal
       });
 
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        console.log('Token verification failed with status:', response.status);
-        
-        // For 400 errors (common when a server doesn't have a proper verify endpoint)
-        // we can try to use the token for a simple profile request to test it
+      clearTimeout(timeoutId);      if (!response.ok) {
         if (response.status === 400) {
-          console.log('Attempting alternative token validation via profile request');
           return await verifyTokenWithProfileRequest(token);
         }
         
@@ -56,20 +41,13 @@ export const verifyToken = async (token: string, skipServerVerification: boolean
       return data.valid === true || response.ok;
     } finally {
       clearTimeout(timeoutId);
-    }
-  } catch (error: any) {
-    console.error('Token verification error:', error);
-    if (error?.name === 'AbortError') {
-      console.log('Token verification timed out');
-    }
+    }  } catch (error: any) {
     return false;
   }
 };
 
-// Alternative token validation using a profile request
 const verifyTokenWithProfileRequest = async (token: string): Promise<boolean> => {
   try {
-    console.log('Attempting to verify token using profile request');
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);
     
@@ -81,31 +59,24 @@ const verifyTokenWithProfileRequest = async (token: string): Promise<boolean> =>
       },
       signal: controller.signal
     });
-    
-    clearTimeout(timeoutId);
+      clearTimeout(timeoutId);
     
     const isValid = response.ok && response.status === 200;
-    console.log(`Profile request for token validation returned: ${response.status} (valid: ${isValid})`);
     return isValid;
   } catch (error) {
-    console.error('Error verifying token with profile request:', error);
     return false;
   }
 };
 
 export const refreshAccessToken = async (): Promise<TokenResponse> => {
-  try {
-    const refreshToken = await getRefreshToken();
+  try {    const refreshToken = await getRefreshToken();
     
     if (!refreshToken) {
-      console.log('No refresh token available');
       return {
         success: false,
         error: 'No refresh token available'
       };
     }
-
-    console.log('Attempting to refresh access token with refresh token');
     
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15000);
@@ -122,13 +93,10 @@ export const refreshAccessToken = async (): Promise<TokenResponse> => {
         }),
         signal: controller.signal
       });
-      
-      clearTimeout(timeoutId);
+        clearTimeout(timeoutId);
   
       if (!response.ok) {
-        console.error(`Refresh token request failed with status: ${response.status}`);
         const errorText = await response.text();
-        console.error('Error response:', errorText);
         return {
           success: false,
           error: `Failed to refresh token: ${response.status}`
@@ -136,9 +104,7 @@ export const refreshAccessToken = async (): Promise<TokenResponse> => {
       }
   
       const data = await response.json();
-      
-      if (data.access_token) {
-        console.log('Access token refreshed successfully');
+        if (data.access_token) {
         await storeTokens(data.access_token, data.refresh_token || refreshToken);
         return {
           success: true,
@@ -146,17 +112,13 @@ export const refreshAccessToken = async (): Promise<TokenResponse> => {
           refresh_token: data.refresh_token || refreshToken
         };
       }
-      
-      console.error('Refresh response missing access_token:', data);
       return {
         success: false,
         error: 'Invalid response format from server'
       };
     } finally {
       clearTimeout(timeoutId);
-    }
-  } catch (error) {
-    console.error('Error refreshing access token:', error);
+    }  } catch (error) {
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error occurred while refreshing token'
@@ -194,9 +156,7 @@ export const initializeAuth = async (): Promise<InitAuthResult> => {
       }
     }
 
-    return { token, refresh, isValid };
-  } catch (error) {
-    console.error('Error initializing auth:', error);
+    return { token, refresh, isValid };  } catch (error) {
     return { token: null, refresh: null, isValid: false };
   }
 };

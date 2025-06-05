@@ -1,17 +1,6 @@
-import React, { createContext, useContext, useState } from 'react';
+import React, { useState } from 'react';
 import { Stack } from 'expo-router';
-
-
-export const UserRoleContext = createContext<{
-  userRole: string | null;
-  setUserRole: (role: string) => void;
-}>({
-  userRole: null,
-  setUserRole: () => {},
-});
-
-
-export const useUserRole = () => useContext(UserRoleContext);
+import { UserRoleContext } from '../../context/userRoleContext';
 
 export default function AuthLayout() {
   const [userRole, setUserRole] = useState<string | null>(null);

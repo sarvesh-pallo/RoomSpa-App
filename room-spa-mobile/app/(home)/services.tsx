@@ -54,10 +54,9 @@ export default function ServicesScreen() {
     const handleFindTherapist = () => {
 
         const selectedServices = services.filter(service => service.selected);
-        if (selectedServices.length > 0) {
-
+        if (selectedServices.length > 0) {            
             router.push({
-                pathname: '/finding_therapist',
+                pathname: '/(home)/finding_therapist',
                 params: {
                     services: JSON.stringify(selectedServices),
                     total: totalPrice.toString()
