@@ -540,7 +540,9 @@ export default function Home() {
           latitude: selectedAddress.latitude.toString(),
           longitude: selectedAddress.longitude.toString(),
           services: JSON.stringify(selectedServicesData),
-          radius: '10000'
+          radius: '10000',
+          address: selectedAddress.address,
+          locationName: selectedAddress.name
         }
       });
     } else {
@@ -836,10 +838,31 @@ export default function Home() {
     </Modal>
   );
 
-  const renderConfirmLocationModal = () => {
-    const handleConfirm = () => {
+  const renderConfirmLocationModal = () => {  const handleConfirm = () => {
       setIsConfirmLocationModalVisible(false);
-      setIsTimeSlotModalVisible(true);
+      
+      if (selectedAddress.latitude && selectedAddress.longitude) {
+        const selectedServicesData = services
+          .filter(s => selectedServices.includes(s.id))
+          .map(s => ({
+            id: s.id,
+            name: s.label,
+            description: '',
+            price: 0,
+            currency: 'THB',
+            duration: '60 Min'
+          }));        router.push({
+          pathname: '/(home)/available_therapist',
+          params: {
+            address: selectedAddress.address,
+            locationName: selectedAddress.name,
+            latitude: selectedAddress.latitude.toString(),
+            longitude: selectedAddress.longitude.toString(),
+            services: JSON.stringify(selectedServicesData),
+            radius: '10000'
+          }
+        });
+      }
     };
 
     return (

@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, Image, ScrollView, TextInput, StyleSheet, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, Image, ScrollView, TextInput, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { BookingRequest, sendBookingRequest } from '../../services/bookingService';
+import { DatePickerModal, TimePickerModal } from 'react-native-paper-dates';
+import { getCurrentLocation } from '../../services/locationService';
 
 interface Service {
     id: string;
@@ -14,28 +16,41 @@ interface Service {
     duration: string;
 }
 
-// Available time slots
-const timeSlots = [
-    { label: '09:00 AM - 10:00 AM', start: '09:00', end: '10:00' },
-    { label: '10:00 AM - 11:00 AM', start: '10:00', end: '11:00' },
-    { label: '11:00 AM - 12:00 PM', start: '11:00', end: '12:00' },
-    { label: '01:00 PM - 02:00 PM', start: '13:00', end: '14:00' },
-    { label: '02:00 PM - 03:00 PM', start: '14:00', end: '15:00' },
-    { label: '03:00 PM - 04:00 PM', start: '15:00', end: '16:00' },
-    { label: '04:00 PM - 05:00 PM', start: '16:00', end: '17:00' },
-    { label: '05:00 PM - 06:00 PM', start: '17:00', end: '18:00' }
-];
-
 export default function BookAppointment() {
-    const router = useRouter();
-    const params = useLocalSearchParams();
-    const { id, name, services: servicesJson, distance, latitude, longitude, address } = params;
+    const router = useRouter();    
+    const params = useLocalSearchParams();    
+    const { id, name, services: servicesJson, distance, latitude, longitude, address, locationName } = params;
 
     const [selectedPayment, setSelectedPayment] = useState<string>('cash');
-    const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-    const [selectedTimeSlot, setSelectedTimeSlot] = useState<typeof timeSlots[0] | null>(null);
+    const [promoCode, setPromoCode] = useState<string>('');
+    const [selectedDate, setSelectedDate] = useState<Date | undefined>();
+    const [selectedTime, setSelectedTime] = useState<{ hours: number; minutes: number } | undefined>();
+    const [showDatePicker, setShowDatePicker] = useState(false);
+    const [showTimePicker, setShowTimePicker] = useState(false);    
+    const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
+    const [selectedAddress, setSelectedAddress] = useState<{
+        name: string;
+        address: string;
+    }>({
+        name: locationName as string || 'Current location',
+        address: address as string || ''
+    });
     const [services, setServices] = useState<Service[]>([]);
     const [totalAmount, setTotalAmount] = useState<number>(0);
+    const [isLoading, setIsLoading] = useState(false);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+    const calculateTotal = () => {
+        const subtotal = services.reduce((sum, service) => sum + service.price, 0);
+        const vat = subtotal * 0.05; // 5% VAT
+        const promoDiscount = promoCode ? 5 : 0; // 5 THB discount if promo code is entered
+        return {
+            subtotal,
+            vat,
+            promoDiscount,
+            total: subtotal + vat - promoDiscount
+        };
+    };
 
     useEffect(() => {
         try {
@@ -45,10 +60,41 @@ export default function BookAppointment() {
             setTotalAmount(total);
         } catch (error) {
             console.error('Error parsing services:', error);
-            Alert.alert('Error', 'Could not load service details');
-            router.back();
         }
     }, [servicesJson]);
+
+    useEffect(() => {
+
+        const fetchLocation = async () => {
+            try {
+                const location = await getCurrentLocation();
+                setUserLocation({
+                    latitude: location.coords.latitude,
+                    longitude: location.coords.longitude
+                });
+            } catch (error) {
+                console.error('Error getting location:', error);
+                Alert.alert('Location Error', 'Unable to get your current location');
+            }
+        };
+
+        fetchLocation();
+    }, []);    useEffect(() => {
+        // Set location coordinates from params
+        if (latitude && longitude) {
+            setUserLocation({
+                latitude: parseFloat(latitude as string),
+                longitude: parseFloat(longitude as string)
+            });
+        }
+
+        // Set selected address from params
+        if (!address) {
+            // If no address is provided, show an error
+            Alert.alert('Error', 'No service location selected');
+            router.back();
+        }
+    }, [latitude, longitude, address]);
 
     const therapist = {
         id: parseInt(id as string),
@@ -59,174 +105,352 @@ export default function BookAppointment() {
         distance: parseFloat(distance as string),
         address: address as string,
     };
+    const paymentMethods = [
+        {
+            id: 'visa',
+            type: 'VISA',
+            image: require('../../assets/images/payment/Visa.png'),
+            lastDigits: '8970',
+            expiry: '12/26'
+        },
+        {
+            id: 'mastercard',
+            type: 'Mastercard',
+            image: require('../../assets/images/payment/mastercard.png'),
+            lastDigits: '8970',
+            expiry: '12/25'
+        },
+        {
+            id: 'wallet',
+            type: 'My Wallet',
+            image: require('../../assets/images/payment/wallet.png'),
+            balance: '3,500'
+        },
+        {
+            id: 'cash',
+            type: 'Cash',
+            image: require('../../assets/images/payment/cash.png'),       
+     }
+    ];
+    
+    const handleBack = () => {
+        router.back();
+    };   
+      // Removed duplicate handleConfirmBooking function as we're using handleBooking
 
-    const formatDate = (date: Date) => {
-        return date.toLocaleDateString('en-US', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric'
-        });
+    const handleSelectPayment = (id: string) => {
+        setSelectedPayment(id);
     };
 
-    const handleDateChange = (days: number) => {
-        const newDate = new Date(selectedDate);
-        newDate.setDate(selectedDate.getDate() + days);
-        setSelectedDate(newDate);
+    const handleCopyPromoCode = () => {
+
+    };
+    const renderPaymentMethod = (method: any) => {
+        const isSelected = selectedPayment === method.id;
+
+        return (
+            <TouchableOpacity
+                key={method.id}
+                className={`flex-row items-center justify-between p-4 mb-3 rounded-xl border ${isSelected ? 'border-primary bg-purple-50' : 'border-gray-200'}`}
+                onPress={() => handleSelectPayment(method.id)}
+            >
+                <View className="flex-row items-center">
+                    <View className="w-10 h-10 bg-gray-100 rounded-md items-center justify-center">
+                         <Image
+                            source={method.image}
+                            className="w-8 h-8 rounded-md"
+                        />
+                    </View>
+                    <View className="ml-3">
+                        <Text className="font-medium">{method.type}</Text>
+                        {method.lastDigits && (
+                            <Text className="text-gray-500 text-xs">**** **** **** {method.lastDigits}</Text>
+                        )}
+                        {method.expiry && (
+                            <Text className="text-gray-500 text-xs">Expires: {method.expiry}</Text>
+                        )}
+                        {method.balance && (
+                            <Text className="text-gray-500 text-xs">{method.balance}</Text>
+                        )}
+                    </View>
+                </View>
+            </TouchableOpacity>
+        );
+    };    const onDismissDatePicker = () => {
+        setShowDatePicker(false);
     };
 
-    const handleConfirmBooking = async () => {
-        if (!selectedTimeSlot) {
-            Alert.alert('Error', 'Please select a time slot');
+    const onConfirmDate = (params: { date?: Date }) => {
+        if (params.date) {
+            setSelectedDate(params.date);
+            setShowDatePicker(false);
+
+            setShowTimePicker(true);
+        }
+    };
+
+    const onDismissTimePicker = () => {
+        setShowTimePicker(false);
+    };
+
+    const onConfirmTime = (params: { hours: number; minutes: number }) => {
+        setSelectedTime(params);
+        setShowTimePicker(false);
+    };    const handleBooking = async () => {
+        if (!selectedPayment) {
+            setErrorMessage('Please select a payment method');
             return;
         }
-
-        if (!services || services.length === 0) {
-            Alert.alert('Error', 'No services selected');
+        if (!selectedTime) {
+            setErrorMessage('Please select an appointment time');
             return;
         }
-
+        
+        setIsLoading(true);
+        setErrorMessage(null);
+        
         try {
-            const year = selectedDate.getFullYear();
-            const month = String(selectedDate.getMonth() + 1).padStart(2, '0');
-            const day = String(selectedDate.getDate()).padStart(2, '0');
-            const dateStr = `${year}-${month}-${day}`;
-
-            const timeSlotFrom = `${dateStr}T${selectedTimeSlot.start}:00Z`;
-            const timeSlotTo = `${dateStr}T${selectedTimeSlot.end}:00Z`;
-
+            const latitudeNum = typeof latitude === 'string' ? parseFloat(latitude) : parseFloat(latitude[0]);
+            const longitudeNum = typeof longitude === 'string' ? parseFloat(longitude) : parseFloat(longitude[0]);            // For demo purposes, we're sending fixed service data
             const bookingRequest: BookingRequest = {
-                therapist_id: therapist.id,
-                services: services.map(s => s.name),
-                time_slot_from: timeSlotFrom,
-                time_slot_to: timeSlotTo,
-                latitude: parseFloat(latitude as string),
-                longitude: parseFloat(longitude as string),
-                address: therapist.address,
-                distance: therapist.distance,
-                payment_method: selectedPayment,
-                total_amount: totalAmount
-            };
-
-            const response = await sendBookingRequest(bookingRequest);
-            
-            if (response.success && response.data) {
-                router.push({
-                    pathname: '/(home)/waiting_therapist',
+                id: Number(id),
+                services: {
+                    "oil": 72.01,
+                    "aroma": 83.36,
+                    "nails": 32.16
+                },
+                timeslot_from: "2025-05-25T14:00:00Z",
+                timeslot_to: "2025-05-25T15:00:00Z",
+                latitude: latitudeNum,
+                longitude: longitudeNum,
+                distance: parseFloat(distance as string)
+            };const response = await sendBookingRequest(bookingRequest);            if (response.success) {
+                router.replace({
+                    pathname: '/(home)/booking_success',
                     params: {
-                        bookingId: response.data.id.toString(),
-                        therapistName: therapist.name
+                        therapistName: therapist.name,
+                        bookingId: response.data?.id.toString()
                     }
                 });
-            } else {
-                Alert.alert('Booking Failed', response.error || 'Failed to send booking request');
             }
         } catch (error) {
-            console.error('Error confirming booking:', error);
-            Alert.alert('Error', 'An error occurred while confirming your booking');
+            setErrorMessage('Failed to create booking. Please try again.');
+            console.error('Booking error:', error);
+        } finally {
+            setIsLoading(false);
         }
     };
 
+    const totals = calculateTotal();
+
     return (
-        <View style={{ flex: 1, backgroundColor: 'white' }}>
+        <View className="flex-1 bg-white">
             <StatusBar style="dark" />
-            <ScrollView>
-                <View style={{ padding: 16 }}>
-                    {/* Date Selection */}
-                    <View style={{ marginBottom: 24 }}>
-                        <Text style={{ fontSize: 18, fontWeight: '600', marginBottom: 8 }}>Select Date</Text>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginVertical: 8 }}>
-                            <TouchableOpacity onPress={() => handleDateChange(-1)}>
-                                <Ionicons name="chevron-back" size={24} color="#333" />
-                            </TouchableOpacity>
-                            <Text style={{ fontSize: 16 }}>{formatDate(selectedDate)}</Text>
-                            <TouchableOpacity onPress={() => handleDateChange(1)}>
-                                <Ionicons name="chevron-forward" size={24} color="#333" />
-                            </TouchableOpacity>
+            <View className="pt-12 pb-4 px-4 flex-row items-center border-b border-gray-100">
+                <TouchableOpacity
+                    className="flex-row items-center"
+                    onPress={handleBack}
+                >
+                    <Ionicons name="chevron-back" size={24} color="#9E39BF" />
+                    <Text className="text-lg ml-1">Back</Text>
+                </TouchableOpacity>
+                <Text className="text-xl font-semibold ml-4">Book an Appointment</Text>
+            </View>
+
+            <ScrollView className="flex-1 px-4">
+                <View className="py-4">                     
+                     <TouchableOpacity 
+                        className="flex-row items-center mb-4"
+                        onPress={() => router.push('/(home)/home')}
+                    >
+                        <Ionicons name="location" size={20} color="#E44333" />
+                        <View className="ml-2 flex-1">
+                            <Text className="font-bold">Service Location</Text>
+                            <Text className="text-gray-500 text-xs" numberOfLines={2}>
+                                {selectedAddress.name}: {selectedAddress.address}
+                            </Text>
                         </View>
+                        <Ionicons name="chevron-forward" size={20} color="#9E39BF" />
+                    </TouchableOpacity>
+
+                    <View className="bg-purple-50 border border-primary p-4 rounded-xl mb-4 flex-row justify-between items-center">
+                        <View>
+                            <Text className="font-medium">{therapist.name}</Text>
+                            <View className="flex-row items-center">
+                                <Ionicons name="star" size={14} color="#FFD700" />
+                                <Text className="text-gray-500 text-xs ml-1">{therapist.rating} ({therapist.reviews} reviews)</Text>
+                            </View>
+                        </View>
+                        <Image
+                            source={therapist.image}
+                            className="w-14 h-14 rounded-md"
+                        />
                     </View>
 
-                    {/* Time Slots */}
-                    <View style={{ marginBottom: 24 }}>
-                        <Text style={{ fontSize: 18, fontWeight: '600', marginBottom: 8 }}>Select Time</Text>
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                            {timeSlots.map((slot, index) => (
-                                <TouchableOpacity
-                                    key={index}
-                                    style={{
-                                        padding: 12,
-                                        borderRadius: 8,
-                                        backgroundColor: selectedTimeSlot === slot ? '#8D45FA' : '#F5F5F5',
-                                        minWidth: '45%',
-                                        marginBottom: 8
-                                    }}
-                                    onPress={() => setSelectedTimeSlot(slot)}
-                                >
-                                    <Text style={{
-                                        color: selectedTimeSlot === slot ? 'white' : '#333',
-                                        textAlign: 'center'
-                                    }}>
-                                        {slot.label}
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
+
+                    <View className="mt-4 p-4 bg-white rounded-lg">
+                        <Text className="text-lg font-semibold mb-3">Select Date & Time</Text>
+                        
+                        <TouchableOpacity 
+                          onPress={() => setShowDatePicker(true)}
+                          className="flex-row items-center p-3 border border-gray-200 rounded-lg mb-3"
+                        >
+                          <Ionicons name="calendar-outline" size={24} color="#9E39BF" />
+                          <Text className="ml-3 text-base">
+                            {selectedDate ? selectedDate.toLocaleDateString() : 'Select Date'}
+                          </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity 
+                          onPress={() => selectedDate && setShowTimePicker(true)}
+                          className={`flex-row items-center p-3 border border-gray-200 rounded-lg ${!selectedDate ? 'opacity-50' : ''}`}
+                          disabled={!selectedDate}
+                        >
+                          <Ionicons name="time-outline" size={24} color="#9E39BF" />
+                          <Text className="ml-3 text-base">
+                            {selectedTime 
+                              ? `${selectedTime.hours.toString().padStart(2, '0')}:${selectedTime.minutes.toString().padStart(2, '0')}`
+                              : 'Select Time'
+                            }
+                          </Text>
+                        </TouchableOpacity>
                     </View>
 
-                    {/* Services List */}
-                    <View style={{ marginBottom: 24 }}>
-                        <Text style={{ fontSize: 18, fontWeight: '600', marginBottom: 8 }}>Selected Services</Text>
+
+                    <View className="mb-4 relative">
+                        <TextInput
+                            className="border border-gray-200 rounded-lg p-4 text-gray-400 pr-12"
+                            placeholder="Enter Promo Code"
+                            value={promoCode}
+                            onChangeText={setPromoCode}
+                            placeholderTextColor="#9CA3AF"
+                        />
+                        <TouchableOpacity
+                            className="absolute right-3 top-4"
+                            onPress={handleCopyPromoCode}
+                        >
+                            <Ionicons name="copy-outline" size={20} color="#9E39BF" />
+                        </TouchableOpacity>
+                    </View>
+
+                    <View className="mb-6">
+                        <Text className="font-bold mb-3">Charge</Text>
                         {services.map((service, index) => (
-                            <View key={index} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 8 }}>
-                                <Text>{service.name}</Text>
-                                <Text style={{ fontWeight: '600' }}>{service.currency} {service.price}</Text>
+                            <View key={index} className="flex-row justify-between mb-1">
+                                <View className="flex-row">
+                                    <Text className="text-gray-500">{service.name}</Text>
+                                    <Text className="text-xs text-gray-500">{' /per hour'}</Text>
+                                </View>
+                                <Text>{service.currency} {service.price}</Text>
                             </View>
                         ))}
-                        <View style={{ marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#f0f0f0' }}>
-                            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                                <Text style={{ fontWeight: '500' }}>Total</Text>
-                                <Text style={{ fontWeight: '700' }}>THB {totalAmount}</Text>
+
+                        <View className="flex-row justify-between mb-1">
+                            <View className="flex-row">
+                                <Text className="text-gray-500">Vat </Text>
+                                <Text className="text-xs text-gray-500">(5%)</Text>
                             </View>
+                            <Text>THB {totals.vat.toFixed(2)}</Text>
+                        </View>
+                        {promoCode && (
+                            <View className="flex-row justify-between">
+                                <Text className="text-gray-500">Promo Code</Text>
+                                <Text className="text-red-500">-THB {totals.promoDiscount}</Text>
+                            </View>
+                        )}
+
+                        <View className="h-[1px] bg-gray-200 my-2" />
+
+                        <View className="flex-row justify-between">
+                            <Text className="font-medium">Total</Text>
+                            <Text className="font-bold">THB {totals.total.toFixed(2)}</Text>
                         </View>
                     </View>
 
-                    {/* Payment Method */}
-                    <View style={{ marginBottom: 24 }}>
-                        <Text style={{ fontSize: 18, fontWeight: '600', marginBottom: 8 }}>Payment Method</Text>
-                        <TouchableOpacity
-                            style={{
-                                flexDirection: 'row',
-                                alignItems: 'center',
-                                padding: 16,
-                                borderWidth: 1,
-                                borderColor: '#8D45FA',
-                                borderRadius: 8,
-                                marginBottom: 8
-                            }}
-                        >
-                            <Ionicons name="cash-outline" size={24} color="#8D45FA" />
-                            <Text style={{ marginLeft: 8, color: '#8D45FA', fontWeight: '500' }}>Cash Payment</Text>
-                        </TouchableOpacity>
-                        <Text style={{ fontSize: 14, color: '#666', marginTop: 8 }}>
-                            Payment will be made in cash after the service is completed
-                        </Text>
+                    <View className="mb-6">
+                        <View className="flex-row justify-between items-center mb-4">
+                            <Text className="font-medium">Select payment method</Text>
+                            <TouchableOpacity>
+                                <Text className="text-primary">View All</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {paymentMethods.map(method => renderPaymentMethod(method))}
                     </View>
                 </View>
             </ScrollView>
 
-            <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: '#f0f0f0' }}>
-                <TouchableOpacity
-                    style={{
-                        backgroundColor: '#8D45FA',
-                        padding: 16,
-                        borderRadius: 8,
-                        alignItems: 'center'
-                    }}
-                    onPress={handleConfirmBooking}
-                >
-                    <Text style={{ color: 'white', fontWeight: '600' }}>Confirm Booking</Text>
-                </TouchableOpacity>
-            </View>
+
+            {errorMessage && (
+                <View style={styles.errorContainer}>
+                    <Text style={styles.errorText}>{errorMessage}</Text>
+                </View>
+            )}
+
+
+            <TouchableOpacity 
+
+                className='bg-primary rounded-md items-center p-4'
+                onPress={handleBooking}
+                disabled={isLoading}
+            >
+                {isLoading ? (
+                    <ActivityIndicator color="#fff" />
+                ) : (
+                    <Text style={styles.confirmButtonText}>Confirm Booking</Text>
+                )}
+            </TouchableOpacity>
+
+
+            <DatePickerModal
+                locale="en"
+                mode="single"
+                visible={showDatePicker}
+                onDismiss={onDismissDatePicker}
+                date={selectedDate}
+                onConfirm={onConfirmDate}
+                validRange={{
+                  startDate: new Date(), 
+                  endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+                }}
+            />
+
+
+            <TimePickerModal
+                visible={showTimePicker}
+                onDismiss={onDismissTimePicker}
+                onConfirm={onConfirmTime}
+                hours={selectedTime?.hours || 9}
+                minutes={selectedTime?.minutes || 0}
+            />
         </View>
     );
 }
+
+const styles = StyleSheet.create({
+    errorContainer: {
+        padding: 10,
+        marginVertical: 10,
+        backgroundColor: '#ffebee',
+        borderRadius: 5,
+    },
+    errorText: {
+        color: '#d32f2f',
+        textAlign: 'center',
+    },
+    confirmButton: {
+        backgroundColor: '#4CAF50',
+        padding: 15,
+        borderRadius: 8,
+        alignItems: 'center',
+        marginVertical: 20,
+    },
+    disabledButton: {
+        opacity: 0.7,
+    },
+    confirmButtonText: {
+        color: '#fff',
+        fontSize: 16,
+        fontWeight: 'bold',
+    },
+});

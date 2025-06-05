@@ -3,16 +3,13 @@ import { apiRequestWithRefresh, ApiResponse } from './apiClient';
 import { getAuthToken } from './storageService';
 
 export interface BookingRequest {
-  therapist_id: number;
-  services: string[];
-  time_slot_from: string;
-  time_slot_to: string;
+  id: number;
+  services: { [key: string]: number };
+  timeslot_from: string;
+  timeslot_to: string;
   latitude: number;
   longitude: number;
-  address: string;
   distance: number;
-  payment_method?: string;
-  total_amount?: number;
 }
 
 export interface BookingResponse {
@@ -24,9 +21,9 @@ export interface BookingResponse {
     contact?: string;
   };
   created_at: string;
-  services: string[];
-  time_slot_from: string;
-  time_slot_to: string;
+  services: { [key: string]: number };
+  timeslot_from: string;
+  timeslot_to: string;
 }
 
 export const sendBookingRequest = async (bookingRequest: BookingRequest): Promise<{
@@ -62,18 +59,17 @@ export const sendBookingRequest = async (bookingRequest: BookingRequest): Promis
         success: false,
         error: 'Invalid booking response data'
       };
-    }
-    
-    const bookingResponse: BookingResponse = {
+    }    const bookingResponse: BookingResponse = {
       id: responseData.id,
       status: responseData.status || 'pending',
       therapist: {
-        id: responseData.therapist?.id || bookingRequest.therapist_id,
+        id: responseData.therapist?.id || bookingRequest.id,
         name: responseData.therapist?.name || 'Therapist'
       },
-      created_at: responseData.created_at || new Date().toISOString(),      services: responseData.services || bookingRequest.services,
-      time_slot_from: responseData.time_slot_from || bookingRequest.time_slot_from,
-      time_slot_to: responseData.time_slot_to || bookingRequest.time_slot_to
+      created_at: responseData.created_at || new Date().toISOString(),
+      services: responseData.services || bookingRequest.services,
+      timeslot_from: responseData.timeslot_from || bookingRequest.timeslot_from,
+      timeslot_to: responseData.timeslot_to || bookingRequest.timeslot_to
     };
     
     return {

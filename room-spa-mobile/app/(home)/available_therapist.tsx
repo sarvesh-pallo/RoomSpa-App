@@ -132,9 +132,10 @@ const AvailableTherapistScreen = () => {
         name: therapist.name,
         services: params.services as string,
         distance: therapist.distance.toString(),
-        latitude: therapist.address.coordinates.latitude.toString(),
-        longitude: therapist.address.coordinates.longitude.toString(),
-        address: therapist.address.address
+        latitude: params.latitude as string,  // Use original service location
+        longitude: params.longitude as string,  // Use original service location
+        address: params.address as string,  // Pass the service address
+        locationName: params.locationName as string  // Pass the location name
       }
     });
   };
