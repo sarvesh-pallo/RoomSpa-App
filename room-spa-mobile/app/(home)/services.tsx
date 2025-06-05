@@ -50,16 +50,17 @@ export default function ServicesScreen() {
                 selected: select
             }))
         );
-    };
-    const handleFindTherapist = () => {
-
+    };    const handleFindTherapist = () => {
         const selectedServices = services.filter(service => service.selected);
         if (selectedServices.length > 0) {            
             router.push({
-                pathname: '/(home)/finding_therapist',
+                pathname: '/available_therapist',
                 params: {
                     services: JSON.stringify(selectedServices),
-                    total: totalPrice.toString()
+                    total: totalPrice.toString(),
+                    latitude: "9.1705599",
+                    longitude: "77.8626013",
+                    radius: "10000"
                 }
             });
         }

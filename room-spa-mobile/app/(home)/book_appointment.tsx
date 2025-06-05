@@ -17,8 +17,8 @@ interface Service {
 }
 
 export default function BookAppointment() {
-    const router = useRouter();    
-    const params = useLocalSearchParams();    
+    const router = useRouter();
+    const params = useLocalSearchParams();
     const { id, name, services: servicesJson, distance, latitude, longitude, address, locationName } = params;
 
     const [selectedPayment, setSelectedPayment] = useState<string>('cash');
@@ -26,7 +26,7 @@ export default function BookAppointment() {
     const [selectedDate, setSelectedDate] = useState<Date | undefined>();
     const [selectedTime, setSelectedTime] = useState<{ hours: number; minutes: number } | undefined>();
     const [showDatePicker, setShowDatePicker] = useState(false);
-    const [showTimePicker, setShowTimePicker] = useState(false);    
+    const [showTimePicker, setShowTimePicker] = useState(false);
     const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
     const [selectedAddress, setSelectedAddress] = useState<{
         name: string;
@@ -79,7 +79,7 @@ export default function BookAppointment() {
         };
 
         fetchLocation();
-    }, []);    useEffect(() => {
+    }, []); useEffect(() => {
         // Set location coordinates from params
         if (latitude && longitude) {
             setUserLocation({
@@ -129,14 +129,14 @@ export default function BookAppointment() {
         {
             id: 'cash',
             type: 'Cash',
-            image: require('../../assets/images/payment/cash.png'),       
-     }
+            image: require('../../assets/images/payment/cash.png'),
+        }
     ];
-    
+
     const handleBack = () => {
         router.back();
-    };   
-      // Removed duplicate handleConfirmBooking function as we're using handleBooking
+    };
+    // Removed duplicate handleConfirmBooking function as we're using handleBooking
 
     const handleSelectPayment = (id: string) => {
         setSelectedPayment(id);
@@ -156,7 +156,7 @@ export default function BookAppointment() {
             >
                 <View className="flex-row items-center">
                     <View className="w-10 h-10 bg-gray-100 rounded-md items-center justify-center">
-                         <Image
+                        <Image
                             source={method.image}
                             className="w-8 h-8 rounded-md"
                         />
@@ -176,7 +176,7 @@ export default function BookAppointment() {
                 </View>
             </TouchableOpacity>
         );
-    };    const onDismissDatePicker = () => {
+    }; const onDismissDatePicker = () => {
         setShowDatePicker(false);
     };
 
@@ -196,7 +196,7 @@ export default function BookAppointment() {
     const onConfirmTime = (params: { hours: number; minutes: number }) => {
         setSelectedTime(params);
         setShowTimePicker(false);
-    };    const handleBooking = async () => {
+    }; const handleBooking = async () => {
         if (!selectedPayment) {
             setErrorMessage('Please select a payment method');
             return;
@@ -205,13 +205,19 @@ export default function BookAppointment() {
             setErrorMessage('Please select an appointment time');
             return;
         }
-        
+
         setIsLoading(true);
         setErrorMessage(null);
-        
+
         try {
-            const latitudeNum = typeof latitude === 'string' ? parseFloat(latitude) : parseFloat(latitude[0]);
-            const longitudeNum = typeof longitude === 'string' ? parseFloat(longitude) : parseFloat(longitude[0]);            // For demo purposes, we're sending fixed service data
+            const latitudeRaw = typeof latitude === 'string' ? parseFloat(latitude) : parseFloat(latitude[0]);
+            const longitudeRaw = typeof longitude === 'string' ? parseFloat(longitude) : parseFloat(longitude[0]);
+
+
+            const latitudeNum = parseFloat(latitudeRaw.toFixed(6));
+            const longitudeNum = parseFloat(longitudeRaw.toFixed(6));
+
+
             const bookingRequest: BookingRequest = {
                 id: Number(id),
                 services: {
@@ -223,8 +229,9 @@ export default function BookAppointment() {
                 timeslot_to: "2025-05-25T15:00:00Z",
                 latitude: latitudeNum,
                 longitude: longitudeNum,
-                distance: parseFloat(distance as string)
-            };const response = await sendBookingRequest(bookingRequest);            if (response.success) {
+                distance: parseFloat(parseFloat(distance as string).toFixed(2))
+            }; const response = await sendBookingRequest(bookingRequest);
+            if (response.success) {
                 router.replace({
                     pathname: '/(home)/booking_success',
                     params: {
@@ -258,8 +265,8 @@ export default function BookAppointment() {
             </View>
 
             <ScrollView className="flex-1 px-4">
-                <View className="py-4">                     
-                     <TouchableOpacity 
+                <View className="py-4">
+                    <TouchableOpacity
                         className="flex-row items-center mb-4"
                         onPress={() => router.push('/(home)/home')}
                     >
@@ -290,29 +297,29 @@ export default function BookAppointment() {
 
                     <View className="mt-4 p-4 bg-white rounded-lg">
                         <Text className="text-lg font-semibold mb-3">Select Date & Time</Text>
-                        
-                        <TouchableOpacity 
-                          onPress={() => setShowDatePicker(true)}
-                          className="flex-row items-center p-3 border border-gray-200 rounded-lg mb-3"
+
+                        <TouchableOpacity
+                            onPress={() => setShowDatePicker(true)}
+                            className="flex-row items-center p-3 border border-gray-200 rounded-lg mb-3"
                         >
-                          <Ionicons name="calendar-outline" size={24} color="#9E39BF" />
-                          <Text className="ml-3 text-base">
-                            {selectedDate ? selectedDate.toLocaleDateString() : 'Select Date'}
-                          </Text>
+                            <Ionicons name="calendar-outline" size={24} color="#9E39BF" />
+                            <Text className="ml-3 text-base">
+                                {selectedDate ? selectedDate.toLocaleDateString() : 'Select Date'}
+                            </Text>
                         </TouchableOpacity>
 
-                        <TouchableOpacity 
-                          onPress={() => selectedDate && setShowTimePicker(true)}
-                          className={`flex-row items-center p-3 border border-gray-200 rounded-lg ${!selectedDate ? 'opacity-50' : ''}`}
-                          disabled={!selectedDate}
+                        <TouchableOpacity
+                            onPress={() => selectedDate && setShowTimePicker(true)}
+                            className={`flex-row items-center p-3 border border-gray-200 rounded-lg ${!selectedDate ? 'opacity-50' : ''}`}
+                            disabled={!selectedDate}
                         >
-                          <Ionicons name="time-outline" size={24} color="#9E39BF" />
-                          <Text className="ml-3 text-base">
-                            {selectedTime 
-                              ? `${selectedTime.hours.toString().padStart(2, '0')}:${selectedTime.minutes.toString().padStart(2, '0')}`
-                              : 'Select Time'
-                            }
-                          </Text>
+                            <Ionicons name="time-outline" size={24} color="#9E39BF" />
+                            <Text className="ml-3 text-base">
+                                {selectedTime
+                                    ? `${selectedTime.hours.toString().padStart(2, '0')}:${selectedTime.minutes.toString().padStart(2, '0')}`
+                                    : 'Select Time'
+                                }
+                            </Text>
                         </TouchableOpacity>
                     </View>
 
@@ -388,7 +395,7 @@ export default function BookAppointment() {
             )}
 
 
-            <TouchableOpacity 
+            <TouchableOpacity
 
                 className='bg-primary rounded-md items-center p-4'
                 onPress={handleBooking}
@@ -410,8 +417,8 @@ export default function BookAppointment() {
                 date={selectedDate}
                 onConfirm={onConfirmDate}
                 validRange={{
-                  startDate: new Date(), 
-                  endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+                    startDate: new Date(),
+                    endDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
                 }}
             />
 

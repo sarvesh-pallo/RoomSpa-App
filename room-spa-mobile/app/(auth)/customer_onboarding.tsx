@@ -327,11 +327,10 @@ const CustomerOnboarding = () => {
         } finally {
             setLoading(false);
         }
-    };
-
-    const processSelectedImage = async (imageUri: string) => {
+    };    const processSelectedImage = async (imageUri: string) => {
         try {
             setLoading(true);
+
             setProfileImage(imageUri);
             
             const { uploadProfilePicture } = await import('../../services/imageUploadService');
@@ -343,41 +342,30 @@ const CustomerOnboarding = () => {
                 const profilePictureUrl = uploadResult.data.profile_picture || uploadResult.data.url;
                 
                 if (profilePictureUrl) {
-                    setUserData({
-                        ...userData,
-                        profileImage: profilePictureUrl
-                    });
-                    
-                    setProfileImage(imageUri);
-                    console.log('Profile picture updated in user data:', profilePictureUrl);
+
+                    setProfileImage(profilePictureUrl);
+                    console.log('Profile picture URL stored:', profilePictureUrl);
                 } else {
                     console.error('No profile picture URL in response', uploadResult.data);
                     Alert.alert('Warning', 'Profile picture uploaded but URL not received.');
-                    
-                    setUserData({
-                        ...userData,
-                        profileImage: imageUri
-                    });
                 }
             } else {
                 console.error('Failed to upload profile picture:', uploadResult.error);
                 let errorMessage = uploadResult.error || 'Could not upload the profile picture.';
                 
-
                 if (errorMessage.toLowerCase().includes('file size')) {
                     errorMessage = 'The selected image is too large. Please choose a smaller image or take a new photo.';
                 }
                 
                 Alert.alert('Upload Failed', errorMessage);
+
+                setProfileImage(imageUri);
             }
         } catch (error) {
             console.error('Error processing image:', error);
             Alert.alert('Error', 'There was an error processing the image. Please try again.');
-            
-            setUserData({
-                ...userData,
-                profileImage: imageUri
-            });
+
+            setProfileImage(imageUri);
         } finally {
             setLoading(false);
         }
