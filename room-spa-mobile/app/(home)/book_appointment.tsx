@@ -216,7 +216,11 @@ export default function BookAppointment() {
 
             const latitudeNum = parseFloat(latitudeRaw.toFixed(6));
             const longitudeNum = parseFloat(longitudeRaw.toFixed(6));
-
+            const bookingDate = new Date(selectedDate!);
+            bookingDate.setHours(selectedTime!.hours);
+            bookingDate.setMinutes(selectedTime!.minutes);
+            const endDate = new Date(bookingDate);
+            endDate.setHours(endDate.getHours() + 1);
 
             const bookingRequest: BookingRequest = {
                 id: Number(id),
@@ -225,20 +229,24 @@ export default function BookAppointment() {
                     "aroma": 83.36,
                     "nails": 32.16
                 },
-                timeslot_from: "2025-05-25T14:00:00Z",
-                timeslot_to: "2025-05-25T15:00:00Z",
+                timeslot_from: bookingDate.toISOString(),
+                timeslot_to: endDate.toISOString(),
                 latitude: latitudeNum,
                 longitude: longitudeNum,
-                distance: parseFloat(parseFloat(distance as string).toFixed(2))
-            }; const response = await sendBookingRequest(bookingRequest);
-            if (response.success) {
+                distance: parseFloat(parseFloat(distance as string).toFixed(2))          
+              };                  const response = await sendBookingRequest(bookingRequest);
+            console.log('Booking response:', response); // Add logging           
+             if (response && response.success) {
+                // Already in loading state, just navigate
                 router.replace({
                     pathname: '/(home)/booking_success',
                     params: {
                         therapistName: therapist.name,
-                        bookingId: response.data?.id.toString()
+                        bookingId: response.data?.id?.toString() || Date.now().toString()
                     }
                 });
+            } else {
+                setErrorMessage('Booking failed. Please try again.');
             }
         } catch (error) {
             setErrorMessage('Failed to create booking. Please try again.');

@@ -276,9 +276,9 @@ export const apiRequestWithRefresh = async (
       console.error(`API Error: ${response.status} ${response.statusText}`);
       console.error('Error Details:', responseData);
       
-      // Handle specific login error messages
+
       if (url.includes('/login/') && responseData) {
-        // For the login endpoint, use the message directly from the response if available
+
         const errorMessage = responseData.detail || 
                             responseData.message || 
                             responseData.error || 
