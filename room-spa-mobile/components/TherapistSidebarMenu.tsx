@@ -71,16 +71,24 @@ const TherapistSidebarMenu = ({ isVisible, onClose, profile }: TherapistSidebarM
                     <View className="p-6 bg-purple-50">
                         <TouchableOpacity className="self-end" onPress={onClose}>
                             <Ionicons name="close" size={24} color="#333" />
-                        </TouchableOpacity>
-                        <View className="mt-4">
+                        </TouchableOpacity>                   
+                         <View className="mt-4">
                             <View className="flex-row items-center">
-                                <Image
-                                    source={profile?.profilePicture ? { uri: profile.profilePicture } : require('../assets/images/therapist/profile-img.png')}
-                                    className="w-16 h-16 rounded-full border-2 border-primary"
-                                />
+                                {profile?.profilePicture ? (
+                                    <Image
+                                        source={{ uri: profile.profilePicture }}
+                                        className="w-16 h-16 rounded-full border-2 border-primary"
+                                    />
+                                ) : (
+                                    <View className="w-16 h-16 rounded-full border-2 border-primary bg-primary items-center justify-center">
+                                        <Text className="text-white text-2xl font-bold">
+                                            {profile?.name ? profile.name.charAt(0).toUpperCase() : ''}
+                                        </Text>
+                                    </View>
+                                )}
                             </View>
                             <Text className="text-lg font-bold mt-2">Welcome back,</Text>
-                            <Text className="text-gray-600">{profile?.name || 'Therapist'}</Text>
+                            <Text className="text-gray-600">{profile?.name}</Text>
                         </View>
                     </View>
 

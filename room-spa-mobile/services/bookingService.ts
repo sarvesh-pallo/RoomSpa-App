@@ -192,3 +192,109 @@ export const cancelBooking = async (bookingId: number, reason: string): Promise<
     };
   }
 };
+
+interface PendingRequest {
+  id: string;
+  customer_id: string;
+  therapist_id: string;
+  status: string;
+  customer_name: string;
+  services: string;
+  timeslot_from: string;
+  timeslot_to: string;
+  latitude: string;
+  longitude: string;
+  distance: string;
+  created_at: string;
+}
+
+export const getPendingRequests = async (): Promise<{
+  success: boolean;
+  data?: PendingRequest[];
+  error?: string;
+}> => {
+  try {
+    const token = await getAuthToken();
+    if (!token) {
+      return {
+        success: false,
+        error: 'No authentication token found'
+      };
+    }
+
+    const response = await apiRequestWithRefresh(
+      `${API_BASE_URL}/booking/pending-requests`,
+      'GET',
+      undefined,
+      token
+    );    if (response.success && Array.isArray(response.data)) {
+
+      return {
+        success: true,
+        data: response.data as PendingRequest[]
+      };
+    }
+
+    return {
+      success: false,
+      error: response.error || 'Failed to fetch pending requests'
+    };
+  } catch (error) {
+    console.error('Error fetching pending requests:', error);
+    return {
+      success: false,
+      error: 'Failed to fetch pending requests'
+    };
+  }
+};
+
+export interface BookingResponseRequest {
+  customer_id: number;
+  action: 'accept' | 'reject';
+  timeslot_from: string;
+  timeslot_to: string;
+  services: { [key: string]: number };
+  latitude: number;
+  longitude: number;
+  distance: number;
+}
+
+export const respondToBookingRequest = async (request: BookingResponseRequest): Promise<{
+  success: boolean;
+  error?: string;
+}> => {
+  try {
+    const token = await getAuthToken();
+    if (!token) {
+      return {
+        success: false,
+        error: 'No authentication token found. Please log in.'
+      };
+    }
+
+    const response = await apiRequestWithRefresh(
+      `${API_BASE_URL}/booking/respond-to-booking-request/`,
+      'POST',
+      request,
+      token
+    );
+
+    if (!response.success) {
+      console.error('Failed to respond to booking request:', response.error);
+      return {
+        success: false,
+        error: response.error || `Failed to ${request.action} booking request`
+      };
+    }
+
+    return {
+      success: true
+    };
+  } catch (error) {
+    console.error('Error responding to booking request:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error occurred'
+    };
+  }
+};
