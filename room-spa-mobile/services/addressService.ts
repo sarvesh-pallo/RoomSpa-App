@@ -1,5 +1,8 @@
-import { API_BASE_URL } from "@env";
+import { EXPO_PUBLIC_API_BASE_URL } from "@env";
 import { getAuthToken } from './storageService';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('AddressService API_BASE_URL:', API_BASE_URL);
 
 export interface Address {
   id: number;

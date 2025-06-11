@@ -5,9 +5,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/authContext';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 import { getAuthToken } from '../../services/storageService';
 import { apiRequestWithRefresh } from '../../services/apiClient';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('CustomerOnboarding API_BASE_URL:', API_BASE_URL);
 
 interface LocationData {
     latitude: number;

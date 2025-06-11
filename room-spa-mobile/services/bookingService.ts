@@ -1,6 +1,9 @@
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 import { apiRequestWithRefresh } from './apiClient';
 import { getAuthToken } from './storageService';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('BookingService API_BASE_URL:', API_BASE_URL);
 
 export interface BookingRequest {
   id: number;

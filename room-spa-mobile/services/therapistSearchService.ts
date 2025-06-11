@@ -1,8 +1,9 @@
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 import { apiRequestWithRefresh } from './apiClient';
-import { getAuthToken } from './storageService';
-import * as Location from 'expo-location';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('TherapistSearchService API_BASE_URL:', API_BASE_URL);
 
 const LOCATION_CACHE_KEY = '@last_known_location';
 const LOCATION_CACHE_TIMEOUT = 5 * 60 * 1000; // 5 minutes

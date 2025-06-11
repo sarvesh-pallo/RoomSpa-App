@@ -3,7 +3,7 @@ import { View, Text, ScrollView, Image, TouchableOpacity, ActivityIndicator, Ref
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../../context/authContext';
 import { getTherapistProfile } from '../../../services/therapistService';
-import { getPendingRequests, respondToBookingRequest, BookingResponseRequest } from '../../../services/bookingService';
+import { getPendingRequests, respondToBookingRequest } from '../../../services/bookingService';
 import { Ionicons } from '@expo/vector-icons';
 import TherapistBottomTabBar from '../../../components/TherapistBottomTabBar';
 import TherapistSidebarMenu from '../../../components/TherapistSidebarMenu';

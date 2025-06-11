@@ -1,5 +1,8 @@
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 import { storeTokens, getAuthToken, getRefreshToken } from './storageService';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('TokenService API_BASE_URL:', API_BASE_URL);
 
 interface TokenResponse {
   success: boolean;

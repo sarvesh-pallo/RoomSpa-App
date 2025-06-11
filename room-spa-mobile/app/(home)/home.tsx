@@ -1,8 +1,11 @@
 'use strict';
 
 import React, { useEffect, useState, useRef } from 'react';
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 import { View, Text, TextInput, TouchableOpacity, Modal, Image, ActivityIndicator, StatusBar as RNStatusBar, Platform, FlatList, ScrollView } from 'react-native';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('Home API_BASE_URL:', API_BASE_URL);
 import * as Location from 'expo-location';
 import { useAuth } from '../../context/authContext';
 import { useLocalSearchParams, useRouter } from 'expo-router';

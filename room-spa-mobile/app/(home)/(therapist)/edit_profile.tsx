@@ -6,8 +6,11 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { uploadTherapistPictures } from '../../../services/imageUploadService';
 import { updateTherapistLocation, getBankDetails, updateBankDetails, updateTherapistServices, getTherapistServices, getTherapistPictures } from '../../../services/therapistService';
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 import { apiRequestWithRefresh } from '../../../services/apiClient';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('TherapistEditProfile API_BASE_URL:', API_BASE_URL);
 
 interface PictureState {
     profile_picture?: string;

@@ -10,7 +10,10 @@ import {
 import { registerUser, verifyEmail, loginUser, getIsoFromCallingCode, getCountryNameFromCallingCode } from '../services/authService';
 import { refreshAccessToken as refreshTokenService, verifyToken, initializeAuth } from '../services/tokenService';
 import { TokenManager } from '../services/tokenManager';
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('AuthContext API_BASE_URL:', API_BASE_URL);
 
 interface Country {
   name: string;
