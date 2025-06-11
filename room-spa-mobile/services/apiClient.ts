@@ -1,8 +1,12 @@
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 import { getAuthToken, getRefreshToken, storeTokens, clearAuthTokens } from './storageService';
 import { refreshAccessToken as refreshTokenService, verifyToken } from './tokenService';
 import { Alert } from 'react-native';
 import { router } from 'expo-router';
+
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('API_BASE_URL being used:', API_BASE_URL);
 
 export interface ApiResponse {
   success: boolean;
@@ -163,6 +167,10 @@ export const apiRequestWithRefresh = async (
   try {
     const MAX_RETRIES = 1;
     
+    // Debug the API URL
+    console.log(`API Request - URL: ${url}`);
+    console.log(`API Request - Using API_BASE_URL: ${API_BASE_URL}`);
+    
     if (!token) {
       token = (await getAuthToken()) ?? undefined;
       console.log(`Using token from storage for ${method} request to ${url}`);
@@ -191,14 +199,12 @@ export const apiRequestWithRefresh = async (
     
     if (data && method !== 'GET') {
       requestOptions.body = JSON.stringify(data);
-    }
+    }      console.log(`Sending ${method} request to ${url}`);
     
-    console.log(`Sending ${method} request to ${url}`);
     const response = await fetch(url, requestOptions);
     clearTimeout(timeoutId);
-
     console.log(`Response status: ${response.status} for ${method} request to ${url}`);
-
+    
     if (response.status === 401 && retryCount === 0) {
       console.log(`Received 401 for ${url}, attempting token validation`);
       const tokenValid = await verifyToken(token!);
@@ -265,14 +271,14 @@ export const apiRequestWithRefresh = async (
       if (isAuthError) {
         redirectToLogin();
       }
-      
-      return {
+        return {
         success: false,
         message: 'You do not have permission to access this resource',
         error: `403 Forbidden: ${JSON.stringify(responseData) || 'No error details available'}`
       };
     }
-      if (!response.ok) {
+    
+    if (!response.ok) {
       console.error(`API Error: ${response.status} ${response.statusText}`);
       console.error('Error Details:', responseData);
       
@@ -315,12 +321,11 @@ export const apiRequestWithRefresh = async (
         error: 'Timeout error'
       };
     }
-    
-    if (error.message === 'Network request failed') {
+      if (error.message === 'Network request failed') {
       return {
         success: false,
-        message: 'Unable to connect to the server. Please check your internet connection.',
-        error: 'Network error'
+        message: `Unable to connect to the server at ${API_BASE_URL}. Please check your internet connection.`,
+        error: `Network error: ${url}`
       };
     }
     

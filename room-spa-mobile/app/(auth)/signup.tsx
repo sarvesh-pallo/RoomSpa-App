@@ -168,14 +168,13 @@ const SignUp = () => {
         
         const role = localRole || 'customer';
 
-        // Extract the country code from the callingCode without the + sign
         const countryCode = selectedCountry.callingCode.replace('+', '');
         
         const registrationData = {
           name: formData.name,
           email: formData.email,
-          country_code: parseInt(countryCode, 10), // Convert to number
-          number: parseInt(formData.phone, 10),    // Convert to number
+          country_code: parseInt(countryCode, 10), 
+          number: parseInt(formData.phone, 10),    
           gender: gender,
           role: role, 
           consent: agreed,
@@ -233,25 +232,25 @@ const SignUp = () => {
       <Text className="text-2xl font-bold mt-10">Sign up</Text>
 
       <View className="mt-10 space-y-3 gap-6">
-        <View>
-          <TextInput
+        <View>         
+           <TextInput
             placeholder="Name"
             value={formData.name}
             onChangeText={(text) => setFormData({ ...formData, name: text })}
-            className={`border ${errors.name ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 font-sans`}
+            className={`border ${errors.name ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 font-sans text-black`}
             placeholderTextColor="#9CA3AF"
           />
           {errors.name ? <Text className="text-red-500 text-sm mt-1">{errors.name}</Text> : null}
         </View>
 
-        <View>
-          <TextInput
+        <View>         
+           <TextInput
             placeholder="Email"
             value={formData.email}
             onChangeText={(text) => setFormData({ ...formData, email: text })}
             keyboardType="email-address"
             autoCapitalize="none"
-            className={`border ${errors.email ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 font-sans`}
+            className={`border ${errors.email ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 font-sans text-black`}
             placeholderTextColor="#9CA3AF"
           />
           {errors.email ? <Text className="text-red-500 text-sm mt-1">{errors.email}</Text> : null}
@@ -274,14 +273,13 @@ const SignUp = () => {
               <Text className="font-sans text-sm">{selectedCountry.callingCode}</Text>
               <Ionicons name="chevron-down" size={16} color="gray" className="ml-1" />
             </TouchableOpacity>
-            
-            <TextInput
+              <TextInput
               placeholder="Your mobile number"
               value={formData.phone}
               onChangeText={handlePhoneChange}
               keyboardType="phone-pad"
               maxLength={10}
-              className={`flex-1 border ${errors.phone ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 ml-2 font-sans`}
+              className={`flex-1 border ${errors.phone ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 ml-2 font-sans text-black`}
               placeholderTextColor="#9CA3AF"
             />
           </View>
@@ -302,14 +300,14 @@ const SignUp = () => {
         </View>
         
 
-        <View>
+        <View>          
           <View className="relative">
             <TextInput
               placeholder="Password"
               value={formData.password}
               onChangeText={(text) => setFormData({ ...formData, password: text })}
               secureTextEntry={!showPassword}
-              className={`border ${errors.password ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 font-sans pr-12`}
+              className={`border ${errors.password ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 font-sans pr-12 text-black`}
               placeholderTextColor="#9CA3AF"
             />
             <TouchableOpacity 
@@ -329,14 +327,14 @@ const SignUp = () => {
           </Text>
         </View>
 
-        <View>
+        <View>          
           <View className="relative">
             <TextInput
               placeholder="Confirm Password"
               value={formData.confirmPassword}
               onChangeText={(text) => setFormData({ ...formData, confirmPassword: text })}
               secureTextEntry={!showConfirmPassword}
-              className={`border ${errors.confirmPassword ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 font-sans pr-12`}
+              className={`border ${errors.confirmPassword ? 'border-red-500' : 'border-gray-200'} rounded-lg p-4 bg-gray-50 font-sans pr-12 text-black`}
               placeholderTextColor="#9CA3AF"
             />
             <TouchableOpacity 

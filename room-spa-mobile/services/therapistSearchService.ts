@@ -41,6 +41,8 @@ export interface Therapist {
   name: string;
   email: string;
   address: {
+    longitude: number;
+    latitude: number;
     address: string;
     coordinates: {
       latitude: number;
@@ -94,10 +96,12 @@ export const searchTherapists = async (
       name: therapist.name,
       email: therapist.email,
       address: {
+        longitude: therapist.address?.longitude ?? therapist.longitude ?? 0,
+        latitude: therapist.address?.latitude ?? therapist.latitude ?? 0,
         address: therapist.address?.address || '',
         coordinates: {
-          latitude: therapist.address?.coordinates?.latitude || therapist.latitude || 0,
-          longitude: therapist.address?.coordinates?.longitude || therapist.longitude || 0,
+          latitude: therapist.address?.coordinates?.latitude ?? therapist.address?.latitude ?? therapist.latitude ?? 0,
+          longitude: therapist.address?.coordinates?.longitude ?? therapist.address?.longitude ?? therapist.longitude ?? 0,
         }
       },
       distance: therapist.distance || 0,
