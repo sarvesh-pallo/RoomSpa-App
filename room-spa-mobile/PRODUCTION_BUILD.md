@@ -36,12 +36,10 @@ To build the production APK for distribution to clients, follow these steps:
 1. Run the provided build script:
    ```
    build-production-apk.bat
-   ```
-
-   This script will:
+   ```   This script will:
    - Install dependencies
    - Display environment variables from EAS for the production environment
-   - Build the APK with `--environment production` to ensure correct variable resolution
+   - Build the APK using the production profile which automatically uses production environment variables
    ```
 
 2. The script will:
@@ -60,7 +58,7 @@ To build the production APK for distribution to clients, follow these steps:
 
 2. Build the production APK:
    ```
-   npx eas build --platform android --profile production
+   npx eas build --platform android --profile production --non-interactive
    ```
 
 3. Follow the prompts and instructions from the EAS CLI.
@@ -81,6 +79,34 @@ Before sending the APK to clients, make sure to test it thoroughly:
 3. Check that the app connects to the production API correctly
 
 ### Troubleshooting
+
+#### API Connection Issues
+
+If you encounter "Unable to connect to the server" errors:
+
+1. Verify the environment variables are correctly set in EAS:
+   ```
+   npx eas env:list --environment production
+   ```
+
+2. Make sure your `eas.json` file has the correct environment specified:
+   ```json
+   "production": {
+     "environment": "production",
+     // ... other settings
+     "env": {
+       "EXPO_PUBLIC_API_BASE_URL": "https://spa.manishdashsharma.site"
+       // ... other variables
+     }
+   }
+   ```
+
+3. Check that the API server is running and accessible:
+   ```
+   curl https://spa.manishdashsharma.site/health-check
+   ```
+
+4. Review logs in the app for any specific error details
 
 If you encounter issues during the build:
 
