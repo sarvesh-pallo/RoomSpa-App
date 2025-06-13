@@ -147,7 +147,8 @@ const PhoneVerification = () => {
           response = await requestPasswordReset({
             identifier: identifier
           });
-        } else {          let formattedIdentifier = identifier;
+        } else {          
+          let formattedIdentifier = identifier;
           
           if (method === 'phone' && identifier.startsWith('+')) {
             formattedIdentifier = identifier.substring(1);

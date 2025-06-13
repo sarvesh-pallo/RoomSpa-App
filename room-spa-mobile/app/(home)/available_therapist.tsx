@@ -107,10 +107,8 @@ const AvailableTherapistScreen = () => {
           setSelectedServices(servicesData);
         } else {
           setTherapists([]);
-        }
-      } catch (error) {
+        }      } catch (error) {
         if (!mounted.current) return;
-        console.error('Error fetching therapists:', error);
         setSearchError(error instanceof Error ? error.message : 'Failed to fetch therapists');
         setTherapists([]);
       } finally {
@@ -132,10 +130,10 @@ const AvailableTherapistScreen = () => {
         name: therapist.name,
         services: params.services as string,
         distance: therapist.distance.toString(),
-        latitude: params.latitude as string,  // Use original service location
-        longitude: params.longitude as string,  // Use original service location
-        address: params.address as string,  // Pass the service address
-        locationName: params.locationName as string  // Pass the location name
+        latitude: params.latitude as string,  
+        longitude: params.longitude as string,
+        address: params.address as string,
+        locationName: params.locationName as string
       }
     });
   };

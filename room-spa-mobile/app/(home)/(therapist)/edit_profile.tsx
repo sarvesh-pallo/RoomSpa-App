@@ -70,7 +70,7 @@ const EditTherapistProfile = () => {
         { id: '4_hands_oil', name: '4 hands oil', selected: false, price: 0 },
         { id: 'pedicure', name: 'Pedicure/manicure', selected: false, price: 0 },
         { id: 'nails', name: 'Nails', selected: false, price: 0 },
-        { id: 'hairfan', name: 'Hair fan', selected: false, price: 0 }
+        { id: 'hair', name: 'Hair fan', selected: false, price: 0 }
     ]);
 
     const [showImagePickerOptions, setShowImagePickerOptions] = useState(false);

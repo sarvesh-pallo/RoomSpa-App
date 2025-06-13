@@ -14,12 +14,14 @@ interface Service {
 
 export default function ServicesScreen() {
     const router = useRouter(); const [services, setServices] = useState<Service[]>([
-        { id: '1', name: 'Thai Massage', description: 'Traditional Thai massage', price: 800, selected: false },
-        { id: '2', name: 'Foot Massage', description: 'Reflexology foot massage', price: 500, selected: false },
-        { id: '3', name: 'Oil Massage', description: 'Aromatherapy oil massage', price: 900, selected: false },
-        { id: '4', name: 'Back & Shoulder', description: 'Targeted back and shoulder', price: 600, selected: false },
-        { id: '5', name: 'Head Massage', description: 'Relaxing scalp massage', price: 450, selected: false },
-        { id: '6', name: 'Full Body', description: 'Complete body treatment', price: 1200, selected: false },
+        { id: 'thai', name: 'Thai', description: 'Traditional Thai massage', price: 800, selected: false },
+        { id: 'foot', name: 'Foot', description: 'Reflexology foot massage', price: 500, selected: false },
+        { id: 'oil', name: 'Oil', description: 'Aromatic oil massage', price: 900, selected: false },
+        { id: 'aroma', name: 'Aroma', description: 'Therapeutic essential oils', price: 600, selected: false },
+        { id: 'hair', name: 'Hair Fan', description: 'Scalp and hair treatment', price: 450, selected: false },
+        { id: 'pedicure', name: 'Pedicure/Manicure', description: 'Hand and foot care', price: 700, selected: false },
+        { id: 'nails', name: 'Nails', description: 'Nail styling and care', price: 550, selected: false },
+        { id: '4_hands_oil', name: '4 Hands Oil', description: 'Massage by two therapists', price: 1200, selected: false },
     ]);
 
     const [totalPrice, setTotalPrice] = useState(0);
@@ -117,14 +119,17 @@ export default function ServicesScreen() {
                                     <Ionicons name="checkmark" size={14} color="white" />
                                 )}
                             </TouchableOpacity>
-                            <View className="flex-row items-center">
+                            <View className="flex-row items-center">                                
                                 <View className="w-12 h-12 bg-purple-100 rounded-full items-center justify-center mr-3">
                                     <Ionicons
-                                        name={service.id === '1' ? 'body-outline' :
-                                            service.id === '2' ? 'footsteps-outline' :
-                                                service.id === '3' ? 'water-outline' :
-                                                    service.id === '4' ? 'fitness-outline' :
-                                                        service.id === '5' ? 'browsers-outline' :
+                                        name={service.id === 'thai' ? 'body-outline' :
+                                            service.id === 'foot' ? 'footsteps-outline' :
+                                                service.id === 'oil' ? 'water-outline' :
+                                                    service.id === 'aroma' ? 'fitness-outline' :
+                                                        service.id === 'hair' ? 'browsers-outline' :
+                                                            service.id === 'pedicure' ? 'cut-outline' :
+                                                            service.id === 'nails' ? 'color-wand-outline' :
+                                                            service.id === '4_hands_oil' ? 'people-outline' :
                                                             'body-outline'}
                                         size={22}
                                         color="#9E39BF"

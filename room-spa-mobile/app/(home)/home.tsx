@@ -81,15 +81,14 @@ interface TimeSlot {
 
 
 export default function Home() {
+
   const { userData } = useAuth();
   const router = useRouter();
   const params = useLocalSearchParams();
-  const [showSidebar, setShowSidebar] = useState<boolean>(false);
   const [showCongratulationsModal, setShowCongratulationsModal] = useState<boolean>(!!params.showCongrats);
   const [serviceProviders, setServiceProviders] = useState<Therapist[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [isLocationLoading, setIsLocationLoading] = useState<boolean>(false);
-  const [selectedProvider, setSelectedProvider] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [showInfoModal, setShowInfoModal] = useState<boolean>(false);
   const [activeProvider, setActiveProvider] = useState<Therapist | null>(null);
@@ -114,11 +113,9 @@ export default function Home() {
     { id: 'hairfan', label: 'Hair fan' }
   ]);
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
-  const [isServicesLoading, setIsServicesLoading] = useState<boolean>(false);
   const [searchResults, setSearchResults] = useState<Service[]>([]);
   const [hasSearched, setHasSearched] = useState<boolean>(false);
-  const [recentSearches] = useState<string[]>(['Thai Massage', 'Aromatherapy', 'Foot Massage']);
-  const [popularSearches] = useState<string[]>(['Oil Massage', 'Thai Massage', 'Foot Massage', 'Aromatherapy']);
+
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [isAddressModalVisible, setIsAddressModalVisible] = useState<boolean>(false);
   const [isConfirmLocationModalVisible, setIsConfirmLocationModalVisible] = useState<boolean>(false);
@@ -180,7 +177,7 @@ export default function Home() {
       duration: '60 Min'
     }
   ]);
-  const LOCATION_TIMEOUT = 10000; // 10 seconds timeout for location requests  const [isRetrying, setIsRetrying] = useState<boolean>(false);
+
   const [recentPlaces, setRecentPlaces] = useState<Address[]>([]);
 
   useEffect(() => {
@@ -217,7 +214,7 @@ export default function Home() {
       }
 
       try {
-        // Try to get current location, will automatically use cache if available
+
         const currentLocation = await getCurrentLocation();
         const newRegion = {
           latitude: currentLocation.coords.latitude,
@@ -231,8 +228,8 @@ export default function Home() {
           .then((results) => setServiceProviders(results))
           .catch((error) => console.error('Error fetching therapists:', error));
 
-        // Get address for display
-        try {
+
+          try {
           const reverseGeocode = await Location.reverseGeocodeAsync({
             latitude: currentLocation.coords.latitude,
             longitude: currentLocation.coords.longitude
@@ -269,7 +266,7 @@ export default function Home() {
         
         setErrorMsg(errorMessage);
         
-        // Use default Bangkok location as fallback
+
         setLocation({
           latitude: 13.7563,
           longitude: 100.5018,
@@ -318,8 +315,8 @@ export default function Home() {
       );
     }
 
-    return (
-      <MapView
+    return (      
+    <MapView
         ref={mapRef}
         style={{ flex: 1 }}
         provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
@@ -336,6 +333,7 @@ export default function Home() {
             }}
             onPress={() => handleMarkerPress(provider)}
             image={require('../../assets/images/marker.png')}
+            style={{ width: 25, height: 25 }}
           />
         ))}
       </MapView>
@@ -343,7 +341,6 @@ export default function Home() {
   };  const searchTherapistsWithServices = async (latitude: number, longitude: number, selectedServices: string[]) => {
     try {
       setIsLocationLoading(true);
-      const servicesParam = selectedServices.join(',');
       const results = await searchTherapists(latitude, longitude, selectedServices, 10000);
       setServiceProviders(results);
     } catch (error) {
@@ -373,9 +370,7 @@ export default function Home() {
         ? { ...service, selected: !service.selected }
         : service
     ));
-  };
-
-  const handleSearch = () => {
+  };  const handleSearch = () => {
     setHasSearched(true);
     if (!searchQuery.trim() && selectedServices.length === 0) {
       setSearchResults(services);
@@ -388,9 +383,11 @@ export default function Home() {
       const matchesSelection = selectedServices.length === 0 || selectedServices.includes(service.id);
       return matchesQuery && matchesSelection;
     });
+    
+    console.log("Search results:", results.length);
     setSearchResults(results);
 
-    // Search for therapists if we have selected services and location
+
     if (selectedServices.length > 0 && selectedAddress.latitude && selectedAddress.longitude) {
       searchTherapistsWithServices(
         selectedAddress.latitude,
@@ -399,32 +396,19 @@ export default function Home() {
       );
     }
   };
-
   const clearSearch = () => {
     setSearchQuery('');
-    setSearchResults([]);
+    setSearchResults(services);
     setHasSearched(false);
-    setIsSearchFocused(false);
-  };
 
+  };
   const handleSearchButtonPress = () => {
     setIsSearchModalVisible(true);
     setSearchResults(services);
     setHasSearched(false);
+    setIsSearchFocused(true);
   };
 
-  const handleSearchItemPress = (searchTerm: string) => {
-    setSearchQuery(searchTerm);
-    setHasSearched(true);    const query = searchTerm.toLowerCase().trim();
-    const results = services.filter((service: Service) =>
-      service.label.toLowerCase().includes(query)
-    );
-
-    setSearchResults(results);
-  };
-  const handleServicePress = (service: Service) => {
-    setIsAddressModalVisible(true);
-  }; 
   
   const [locationController, setLocationController] = useState<AbortController | null>(null);
 
@@ -434,12 +418,8 @@ export default function Home() {
     setSelectedAddress({
       name: 'Current location',
       address: 'Fetching your location...'
-    });
-
-    try {
-      // Use our improved getCurrentLocation function
+    });    try {
       const currentLocation = await getCurrentLocation(false);
-      // Get address for the location
       const reverseGeocode = await Location.reverseGeocodeAsync({
         latitude: currentLocation.coords.latitude,
         longitude: currentLocation.coords.longitude
@@ -618,7 +598,7 @@ export default function Home() {
               <TouchableOpacity
                 className="bg-primary rounded-lg py-4 mt-4"
                 onPress={() => {                 
-                   if (selectedAddress.latitude && selectedAddress.longitude) {
+                  if (selectedAddress.latitude && selectedAddress.longitude) {
                     const selectedServicesData = services
                       .filter(s => selectedServices.includes(s.id))
                       .map(s => ({
@@ -685,36 +665,55 @@ export default function Home() {
       visible={isSearchModalVisible}
       animationType="slide"
       transparent={false}
-      onRequestClose={() => setIsSearchModalVisible(false)}
-    >
+      onRequestClose={() => {
+        setIsSearchModalVisible(false);
+        setIsSearchFocused(false);
+      }}
+    > 
       <View className="flex-1 bg-white pt-10">
         <View className="px-4 mb-4">
           <View className="flex-row items-center mb-4">
             <View className="flex-1 flex-row items-center border border-gray-300 rounded-lg px-3 py-3 bg-[#FCF4FF]">
-              <Ionicons name="location" size={18} color="gray" />
+              <Ionicons name="search" size={18} color="gray" />             
               <TextInput
                 placeholder="What services you want"
-                className="flex-1 py-1 px-2 text-base"
+                className="flex-1 py-1 px-2 text-base text-black"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
+                placeholderTextColor="#666"
                 autoFocus
-                onFocus={() => setIsSearchModalVisible(true)}
                 onSubmitEditing={handleSearch}
               />
               {searchQuery ? (
                 <TouchableOpacity onPress={clearSearch}>
                   <Ionicons name="close" size={18} color="gray" />
                 </TouchableOpacity>
-              ) : null}
+              ) : (
+                <TouchableOpacity onPress={handleSearch}>
+                  <Ionicons name="search" size={18} color="gray" />
+                </TouchableOpacity>
+              )}
             </View>
-          </View>          
+          </View>            
           {hasSearched ? (
-            <View className="mb-2 flex-row items-center justify-between">
-              <Text className="text-base font-bold text-gray-800">
-                Results for <Text className='text-primary font-bold'>"{searchQuery}" </Text>
-              </Text>
-              <Text className="font-bold text-primary"> {searchResults.length} found</Text>
-            </View>
+            <>
+              <View className="mb-2 flex-row items-center justify-between">
+                <Text className="text-base font-bold text-gray-800">
+                  Results for <Text className='text-primary font-bold'>"{searchQuery}"</Text>
+                </Text>
+                <Text className="font-bold text-primary"> {searchResults.length} found</Text>
+              </View>
+              {searchResults.length > 0 ? (
+                <FlatList
+                  data={searchResults}
+                  keyExtractor={(item) => item.id}
+                  renderItem={renderServiceItem}
+                  scrollEnabled={true}
+                  className="mb-4"
+                />
+              ) : 
+              renderNotFound()}
+            </>
           ) : (
             <>
               <View className="mb-3">
@@ -729,23 +728,26 @@ export default function Home() {
               </View>
             </>
           )}
-          
-
-          {selectedServices.length > 0 && (
-            <View className="px-4 pb-6">              
+        
+          <View className="mt-2 mb-4">
             <TouchableOpacity
-                className="bg-primary rounded-lg py-4 mt-4"
-                onPress={() => {
+              className="bg-primary rounded-lg py-4"
+              onPress={() => {
+                if (selectedServices.length > 0) {
                   setIsSearchModalVisible(false);
                   setIsAddressModalVisible(true);
-                }}
-              >
-                <Text className="text-white font-semibold text-center">
-                  Search Therapists ({selectedServices.length} services selected)
-                </Text>
-              </TouchableOpacity>
-            </View>
-          )}
+                } else {
+                  handleSearch();
+                }
+              }}
+            >
+              <Text className="text-white font-semibold text-center">
+                {selectedServices.length > 0 
+                  ? `Search Therapists (${selectedServices.length} services selected)`
+                  : "Search"}
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
         {hasSearched && searchResults.length === 0 && renderNotFound()}
       </View>
@@ -854,7 +856,8 @@ export default function Home() {
             price: 0,
             currency: 'THB',
             duration: '60 Min'
-          }));        router.push({
+          }));        
+          router.push({
           pathname: '/(home)/available_therapist',
           params: {
             address: selectedAddress.address,
@@ -931,7 +934,8 @@ export default function Home() {
                   <Text className="text-lg font-bold">{activeProvider?.name ?? 'Unknown Provider'}</Text>
                   <View className="flex-row items-center mt-1">
                     <Ionicons name="location" size={14} color="#9E39BF" />
-                    <Text className="ml-1 text-gray-500">{activeProvider?.distance?.toFixed(1) ?? '?'} km away</Text>
+                    <Text className="ml-1 text-gray-500">{activeProvider?.distance?.toFixed(1) ?? '?'} km away
+                    </Text>
                   </View>
                 </View>
               </View>
@@ -1033,8 +1037,6 @@ export default function Home() {
                           onPress={() => {
                             setFromTime(slot.time);
                             setShowFromDropdown(false);
-
-
                             const timeValue = slot.time.split(' ')[0];
                             const [hours, minutes] = timeValue.split(':').map(Number);
                             const period = slot.time.split(' ')[1];
@@ -1350,20 +1352,19 @@ export default function Home() {
                 </View>
               )}
             </View>
-          )}
-
+          )}          
           {!isSearchFocused && (
             <View className="absolute bottom-20 left-4 right-4">
               <View className="bg-white rounded-lg p-3 shadow-sm border border-primary">
                 <View className="flex-row items-center border border-primary rounded-lg px-2">
-                  <Ionicons name="search" size={18} color="gray" />
+                  <Ionicons name="search" size={18} color="gray" />                  
                   <TextInput
                     placeholder="What services you want"
-                    className="flex-1 py-2 px-2 text-base"
+                    className="flex-1 py-2 px-2 text-base text-black"
                     value={searchQuery}
                     onChangeText={setSearchQuery}
-                    onFocus={() => setIsSearchModalVisible(true)}
-                    onBlur={() => !searchQuery && setIsSearchFocused(false)}
+                    placeholderTextColor="#666"
+                    onFocus={handleSearchButtonPress}
                   />
                   {searchQuery ? (
                     <TouchableOpacity onPress={clearSearch}>
@@ -1373,7 +1374,10 @@ export default function Home() {
                 </View>
                 <TouchableOpacity
                   className="bg-primary rounded-lg py-3 mt-2 items-center"
-                  onPress={handleSearch}
+                  onPress={() => {
+                    handleSearchButtonPress();
+                    handleSearch();
+                  }}
                 >
                   <Text className="text-white font-semibold">Search</Text>
                 </TouchableOpacity>
@@ -1471,7 +1475,8 @@ export default function Home() {
               <View className="border-t border-gray-200 pt-4">
                 <Text className="text-lg font-semibold mb-2">Location</Text>
                 <Text className="text-gray-600">
-                  ({activeProvider?.address?.coordinates?.latitude ?? 0}, {activeProvider?.address?.coordinates?.longitude ?? 0})
+                  ({activeProvider?.address?.coordinates?.latitude ?? 0}, 
+                  {activeProvider?.address?.coordinates?.longitude ?? 0})
                 </Text>
               </View>
             </View>

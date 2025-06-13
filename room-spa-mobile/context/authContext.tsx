@@ -452,7 +452,8 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
     setIsLoading(true);
     try {
       const response = await loginUser(credentials);
-        if (response.success && (response.access_token || response.token)) {        const tokenToVerify = response.access_token || response.token;
+        if (response.success && (response.access_token || response.token)) {        
+          const tokenToVerify = response.access_token || response.token;
         if (!tokenToVerify) {
           return { success: false, message: 'No token received from server.' };
         }

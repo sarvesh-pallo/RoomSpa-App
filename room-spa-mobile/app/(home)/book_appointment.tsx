@@ -38,12 +38,10 @@ export default function BookAppointment() {
     const [services, setServices] = useState<Service[]>([]);
     const [totalAmount, setTotalAmount] = useState<number>(0);
     const [isLoading, setIsLoading] = useState(false);
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-    const calculateTotal = () => {
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);    const calculateTotal = () => {
         const subtotal = services.reduce((sum, service) => sum + service.price, 0);
-        const vat = subtotal * 0.05; // 5% VAT
-        const promoDiscount = promoCode ? 5 : 0; // 5 THB discount if promo code is entered
+        const vat = subtotal * 0.05;
+        const promoDiscount = promoCode ? 5 : 0;
         return {
             subtotal,
             vat,
@@ -52,14 +50,12 @@ export default function BookAppointment() {
         };
     };
 
-    useEffect(() => {
-        try {
+    useEffect(() => {        try {
             const parsedServices = JSON.parse(servicesJson as string);
             setServices(parsedServices);
             const total = parsedServices.reduce((sum: number, service: Service) => sum + service.price, 0);
             setTotalAmount(total);
         } catch (error) {
-            console.error('Error parsing services:', error);
         }
     }, [servicesJson]);
 
@@ -67,20 +63,17 @@ export default function BookAppointment() {
 
         const fetchLocation = async () => {
             try {
-                const location = await getCurrentLocation();
-                setUserLocation({
+                const location = await getCurrentLocation();                setUserLocation({
                     latitude: location.coords.latitude,
                     longitude: location.coords.longitude
                 });
             } catch (error) {
-                console.error('Error getting location:', error);
                 Alert.alert('Location Error', 'Unable to get your current location');
             }
         };
 
         fetchLocation();
-    }, []); useEffect(() => {
-        // Set location coordinates from params
+    }, []);    useEffect(() => {
         if (latitude && longitude) {
             setUserLocation({
                 latitude: parseFloat(latitude as string),
@@ -88,9 +81,7 @@ export default function BookAppointment() {
             });
         }
 
-        // Set selected address from params
         if (!address) {
-            // If no address is provided, show an error
             Alert.alert('Error', 'No service location selected');
             router.back();
         }
@@ -131,12 +122,9 @@ export default function BookAppointment() {
             type: 'Cash',
             image: require('../../assets/images/payment/cash.png'),
         }
-    ];
-
-    const handleBack = () => {
+    ];    const handleBack = () => {
         router.back();
     };
-    // Removed duplicate handleConfirmBooking function as we're using handleBooking
 
     const handleSelectPayment = (id: string) => {
         setSelectedPayment(id);
@@ -211,17 +199,24 @@ export default function BookAppointment() {
 
         try {
             const latitudeRaw = typeof latitude === 'string' ? parseFloat(latitude) : parseFloat(latitude[0]);
-            const longitudeRaw = typeof longitude === 'string' ? parseFloat(longitude) : parseFloat(longitude[0]);
-
-
-            const latitudeNum = parseFloat(latitudeRaw.toFixed(6));
-            const longitudeNum = parseFloat(longitudeRaw.toFixed(6));
-            const bookingDate = new Date(selectedDate!);
+            const longitudeRaw = typeof longitude === 'string' ? parseFloat(longitude) : parseFloat(longitude[0]);            const latitudeNum = parseFloat(latitudeRaw.toFixed(6));
+            const longitudeNum = parseFloat(longitudeRaw.toFixed(6));            const bookingDate = new Date(selectedDate!);
             bookingDate.setHours(selectedTime!.hours);
             bookingDate.setMinutes(selectedTime!.minutes);
             const endDate = new Date(bookingDate);
             endDate.setHours(endDate.getHours() + 1);
-
+            
+            let distanceValue = parseFloat(parseFloat(distance as string).toFixed(2));
+            
+            if (distanceValue > 999) {
+                Alert.alert(
+                    "Distance Warning", 
+                    "The distance to this therapist exceeds the maximum allowed distance (999 km). The distance will be capped at 999 km.",
+                    [{ text: "OK" }]
+                );
+                distanceValue = 999.0;
+            }
+            
             const bookingRequest: BookingRequest = {
                 id: Number(id),
                 services: {
@@ -233,11 +228,7 @@ export default function BookAppointment() {
                 timeslot_to: endDate.toISOString(),
                 latitude: latitudeNum,
                 longitude: longitudeNum,
-                distance: parseFloat(parseFloat(distance as string).toFixed(2))          
-              };                  const response = await sendBookingRequest(bookingRequest);
-            console.log('Booking response:', response); // Add logging           
-             if (response && response.success) {
-                // Already in loading state, just navigate
+                distance: distanceValue              };const response = await sendBookingRequest(bookingRequest);            if (response && response.success) {
                 router.replace({
                     pathname: '/(home)/booking_success',
                     params: {
@@ -246,11 +237,38 @@ export default function BookAppointment() {
                     }
                 });
             } else {
-                setErrorMessage('Booking failed. Please try again.');
-            }
+                if (response && response.error && typeof response.error === 'string') {
+                    try {
+                        if (response.error.includes('{')) {
+                            const errorMatch = response.error.match(/\{.*\}/);
+                            if (errorMatch) {
+                                const errorJson = JSON.parse(errorMatch[0]);
+                                
+                                if (errorJson.distance) {
+                                    setErrorMessage(`Distance error: ${errorJson.distance[0]}`);
+                                } else {
+                                    const firstErrorKey = Object.keys(errorJson)[0];
+                                    if (firstErrorKey) {
+                                        const errorValue = errorJson[firstErrorKey];
+                                        setErrorMessage(`${firstErrorKey}: ${Array.isArray(errorValue) ? errorValue[0] : errorValue}`);
+                                    } else {
+                                        setErrorMessage(`Validation error: ${JSON.stringify(errorJson)}`);
+                                    }
+                                }
+                            } else {
+                                setErrorMessage(`Booking failed: ${response.error}`);
+                            }
+                        } else {
+                            setErrorMessage(`Booking failed: ${response.error}`);
+                        }
+                    } catch (e) {
+                        setErrorMessage(`Booking failed: ${response.error}`);
+                    }
+                } else {
+                    setErrorMessage('Booking failed. Please try again.');
+                }            }
         } catch (error) {
             setErrorMessage('Failed to create booking. Please try again.');
-            console.error('Booking error:', error);
         } finally {
             setIsLoading(false);
         }

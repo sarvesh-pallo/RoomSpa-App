@@ -6,7 +6,6 @@ import { router } from 'expo-router';
 
 
 const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
-console.log('API_BASE_URL being used:', API_BASE_URL);
 
 export interface ApiResponse {
   success: boolean;
@@ -42,12 +41,9 @@ let isRedirectingToLogin = false;
 
 export const redirectToLogin = () => {
   if (isRedirectingToLogin) {
-    console.log('Already redirecting to login, skipping duplicate redirect');
     return;
   }
   isRedirectingToLogin = true;
-  
-  console.log('Redirecting to login due to authentication error');
   
   Alert.alert(
     "Authentication Error",
@@ -57,9 +53,7 @@ export const redirectToLogin = () => {
         text: "OK",
         onPress: async () => {
           try {
-            console.log('Clearing authentication tokens');
             await clearAuthTokens();
-            console.log('Tokens cleared, navigating to login screen');
             router.replace("/(auth)/login");
           } catch (error) {
             console.error("Error clearing tokens:", error);
@@ -79,16 +73,12 @@ export const redirectToLogin = () => {
 export const refreshAccessToken = async (): Promise<RefreshTokenResponse> => {
   try {
     const refreshToken = await getRefreshToken();
-    
-    if (!refreshToken) {
-      console.log('No refresh token available');
+      if (!refreshToken) {
       return {
         success: false,
         error: 'No refresh token available'
       };
     }
-
-    console.log('Attempting to refresh access token');
     
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15000);
@@ -108,10 +98,8 @@ export const refreshAccessToken = async (): Promise<RefreshTokenResponse> => {
     clearTimeout(timeoutId);
 
     const data = await response.json();
-    
-    if (response.ok && data.access_token) {
+      if (response.ok && data.access_token) {
       await storeTokens(data.access_token, data.refresh_token || refreshToken);
-      console.log('Access token refreshed successfully');
       
       return {
         success: true,
@@ -120,13 +108,10 @@ export const refreshAccessToken = async (): Promise<RefreshTokenResponse> => {
       };
     }
     
-    console.error('Failed to refresh token:', data);
     return {
       success: false,
       error: data.message || data.detail || `Failed to refresh token: ${response.status}`
-    };
-  } catch (error) {
-    console.error('Error refreshing access token:', error);
+    };  } catch (error) {
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error occurred while refreshing token'
@@ -163,27 +148,18 @@ export const apiRequestWithRefresh = async (
   data?: any, 
   token?: string,
   retryCount = 0
-): Promise<ApiResponse> => {
-  try {
-    const MAX_RETRIES = 1;
-    
-    // Debug the API URL
-    console.log(`API Request - URL: ${url}`);
-    console.log(`API Request - Using API_BASE_URL: ${API_BASE_URL}`);
+): Promise<ApiResponse> => {  try {    const MAX_RETRIES = 1;
     
     if (!token) {
       token = (await getAuthToken()) ?? undefined;
-      console.log(`Using token from storage for ${method} request to ${url}`);
     }
-    
-    const headers: Record<string, string> = {
+      const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
     };
     
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
-      console.log(`Adding Authorization header for ${method} request to ${url}`);
     } else {
       console.warn(`No token available for ${method} request to ${url}`);
     }
@@ -195,29 +171,19 @@ export const apiRequestWithRefresh = async (
       method,
       headers,
       signal: controller.signal,
-    };
-    
-    if (data && method !== 'GET') {
+    };    if (data && method !== 'GET') {
       requestOptions.body = JSON.stringify(data);
-    }      console.log(`Sending ${method} request to ${url}`);
-    
-    const response = await fetch(url, requestOptions);
+    }
+      const response = await fetch(url, requestOptions);
     clearTimeout(timeoutId);
-    console.log(`Response status: ${response.status} for ${method} request to ${url}`);
-    
-    if (response.status === 401 && retryCount === 0) {
-      console.log(`Received 401 for ${url}, attempting token validation`);
+      if (response.status === 401 && retryCount === 0) {
       const tokenValid = await verifyToken(token!);
       
       if (!tokenValid) {
-        console.log('Token validation failed, attempting refresh');
         const refreshResult = await refreshTokenService();
-        
-        if (refreshResult.success && refreshResult.access_token) {
-          console.log('Token refreshed successfully, retrying request');
+          if (refreshResult.success && refreshResult.access_token) {
           return apiRequestWithRefresh(url, method, data, refreshResult.access_token, retryCount + 1);
         } else {
-          console.log('Token refresh failed, redirecting to login');
           await clearAuthTokens();
           redirectToLogin();
           return {
@@ -241,15 +207,11 @@ export const apiRequestWithRefresh = async (
       } catch {
         responseData = { message: text };
       }
-    }
-        if ((response.status === 401 || isTokenExpiredError(responseData)) && retryCount < MAX_RETRIES) {
-      console.log('Token appears to be expired, attempting refresh');
+    }    if ((response.status === 401 || isTokenExpiredError(responseData)) && retryCount < MAX_RETRIES) {
       const refreshResult = await refreshTokenService();
-      
-      if (refreshResult.success && refreshResult.access_token) {
+        if (refreshResult.success && refreshResult.access_token) {
         return apiRequestWithRefresh(url, method, data, refreshResult.access_token, retryCount + 1);
       } else {
-        console.error('Token refresh failed:', refreshResult.error);
         redirectToLogin();
         return {
           success: false,
@@ -257,40 +219,36 @@ export const apiRequestWithRefresh = async (
           error: refreshResult.error || 'Token refresh failed'
         };
       }
-    }
-
-        if (response.status === 403) {
-      console.error('403 Forbidden Error Details:', responseData);
-      
+    }    if (response.status === 403) {
       const isAuthError = 
         JSON.stringify(responseData).toLowerCase().includes('permission') || 
         JSON.stringify(responseData).toLowerCase().includes('authorize') || 
         JSON.stringify(responseData).toLowerCase().includes('auth') ||
         JSON.stringify(responseData).toLowerCase().includes('access');
-      
-      if (isAuthError) {
+        if (isAuthError) {
         redirectToLogin();
       }
-        return {
+      return {
         success: false,
         message: 'You do not have permission to access this resource',
         error: `403 Forbidden: ${JSON.stringify(responseData) || 'No error details available'}`
       };
     }
-    
-    if (!response.ok) {
-      console.error(`API Error: ${response.status} ${response.statusText}`);
-      console.error('Error Details:', responseData);
-      
+      if (!response.ok) {
+      if (response.status === 400) {
+        const errorDetail = JSON.stringify(responseData);
+        return {
+          success: false,
+          message: `Bad Request: ${errorDetail}`,
+          error: `Error: ${response.status} ${errorDetail}`
+        };
+      }
 
       if (url.includes('/login/') && responseData) {
-
         const errorMessage = responseData.detail || 
                             responseData.message || 
                             responseData.error || 
                             'Login failed';
-        
-        console.log('Login error message:', errorMessage);
         
         return {
           success: false,
@@ -310,10 +268,7 @@ export const apiRequestWithRefresh = async (
       error: !response.ok ? (responseData.message || responseData.detail || `Error: ${response.status}`) : undefined,
       resetToken: responseData.resetToken || responseData.verification_token
     };
-    
-  } catch (error: any) {
-    console.error(`API request to ${url} failed:`, error);
-    
+      } catch (error: any) {
     if (error.name === 'AbortError') {
       return {
         success: false,
@@ -321,7 +276,8 @@ export const apiRequestWithRefresh = async (
         error: 'Timeout error'
       };
     }
-      if (error.message === 'Network request failed') {
+    
+    if (error.message === 'Network request failed') {
       return {
         success: false,
         message: `Unable to connect to the server at ${API_BASE_URL}. Please check your internet connection.`,

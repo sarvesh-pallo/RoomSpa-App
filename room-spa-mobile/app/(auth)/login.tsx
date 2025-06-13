@@ -12,7 +12,7 @@ const Login = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);  const handleLogin = async () => {
-    // Display API URL being used
+
     console.log('Login using API URL:', EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site');
 
     if (!identifier.trim() || !password.trim()) {
