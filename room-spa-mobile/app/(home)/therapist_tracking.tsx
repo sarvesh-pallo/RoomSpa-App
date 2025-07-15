@@ -4,24 +4,27 @@ import { StatusBar } from 'expo-status-bar';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
+import { Therapist } from '../../services/therapistSearchService';
 
 const { width, height } = Dimensions.get('window');
 
-export default function TherapistTracking() {
+export default function TherapistTracking() {  
   const router = useRouter();
   const params = useLocalSearchParams();
-  const { therapistName = "Shofie Sen" } = params;
+  const { therapistName = "Shofie Sen", bookingId } = params;
   const [remainingTime, setRemainingTime] = useState('3:35');
+  const [therapist, setTherapist] = useState<Therapist | null>(null);
 
-  const therapistLocation = {
+  // Initialize with default Bangkok coordinates
+  const [therapistLocation, setTherapistLocation] = useState({
     latitude: 13.756331,
     longitude: 100.501762,
-  };
+  });
 
-  const userLocation = {
+  const [userLocation, setUserLocation] = useState({
     latitude: 13.751331,
     longitude: 100.492762,
-  };
+  });
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -45,19 +48,33 @@ export default function TherapistTracking() {
     return () => clearInterval(timer);
   }, [remainingTime]);
 
+  // Effect to get the therapist's current location
+  useEffect(() => {
+    // TODO: Implement real-time location updates from the therapist
+    // For now using static location
+    if (therapist?.address) {
+      setTherapistLocation({
+        latitude: therapist.address.latitude,
+        longitude: therapist.address.longitude
+      });
+    }
+  }, [therapist]);
+
   const handleCancel = () => {
-    router.replace('/cancel_therapist');
+    router.replace({
+      pathname: '/cancel_therapist',
+      params: { bookingId }
+    });
   };
 
   const handleChat = () => {
-
+    // TODO: Implement chat functionality
   };
 
 
   const TherapistMarkerIcon = () => (
     <View style={styles.markerContainer}>
       <View style={styles.therapistMarker}>
-
         <View style={{ width: 12, height: 12, backgroundColor: 'white', borderRadius: 6 }} />
       </View>
     </View>
@@ -66,7 +83,6 @@ export default function TherapistTracking() {
   const UserMarkerIcon = () => (
     <View style={styles.markerContainer}>
       <View style={styles.userMarker}>
-
         <View style={{ width: 12, height: 12, backgroundColor: 'white', borderRadius: 6 }} />
       </View>
     </View>
@@ -131,7 +147,7 @@ export default function TherapistTracking() {
               <Text className="font-medium">{therapistName}</Text>
               <View className="flex-row items-center">
                 <Ionicons name="location-outline" size={14} color="#666" />
-                <Text className="text-gray-500 text-xs ml-1">West Minister Business Road, Thailand</Text>
+                <Text className="text-gray-500 text-xs ml-1">{therapist?.address?.address || 'Location updating...'}</Text>
               </View>
               <View className="flex-row items-center">
                 <Ionicons name="star" size={14} color="#FFD700" />
@@ -145,7 +161,8 @@ export default function TherapistTracking() {
               <Text className="text-gray-700 mb-2">Payment method</Text>
               <Text className="font-bold text-lg">THB 220.00</Text>
             </View>
-            <View className="flex-row justify-between items-center py-3 w-full">
+
+            <View className="flex-row items-center">
               <View className="flex-row items-center bg-[#FDF6FF] border border-primary p-2 rounded-lg w-full">
                 <View className="w-12 h-12 rounded items-center justify-center mr-2">
                   <Image
@@ -155,30 +172,26 @@ export default function TherapistTracking() {
                   />
                 </View>
                 <View className='flex-1 flex-col text-left'>
-                <Text className="text-gray-600 text-sm">**** **** **** 8970</Text>
-                <Text className="text-gray-400 text-xs ml-2">Expires: 12/26</Text>
+                  <Text className="text-gray-600 text-sm">**** **** **** 8970</Text>
+                  <Text className="text-gray-400 text-xs ml-2">Expires: 12/26</Text>
                 </View>
               </View>
             </View>
           </View>
 
           <View className="flex-row justify-between mt-2">
-
             <View className='flex-row gap-2'>
-
               <TouchableOpacity
                 className="w-12 h-12 border border-primary rounded-full flex-row justify-center items-center"
                 onPress={handleChat}
               >
                 <Ionicons name="call-outline" size={20} color="#9E39BF" />
-
               </TouchableOpacity>
               <TouchableOpacity
                 className="w-12 h-12 border border-primary rounded-full flex-row justify-center items-center"
                 onPress={handleChat}
               >
                 <Ionicons name="chatbubble-ellipses-outline" size={20} color="#9E39BF" />
-
               </TouchableOpacity>
             </View>
 

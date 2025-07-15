@@ -10,7 +10,10 @@ import {
 import { registerUser, verifyEmail, loginUser, getIsoFromCallingCode, getCountryNameFromCallingCode } from '../services/authService';
 import { refreshAccessToken as refreshTokenService, verifyToken, initializeAuth } from '../services/tokenService';
 import { TokenManager } from '../services/tokenManager';
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('AuthContext API_BASE_URL:', API_BASE_URL);
 
 interface Country {
   name: string;
@@ -352,14 +355,18 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
           'Authorization': `Bearer ${token}`,
           'Accept': 'application/json'
         }
-      });
-
-      if (response.status === 401) {
+      });      if (response.status === 401) {
+        console.log('Token expired during profile check, attempting refresh...');
         const refreshResult = await refreshAccessToken();
         if (refreshResult) {
-          return checkUserProfile(token);
+          const newToken = await getAuthToken();
+          if (newToken) {
+            console.log('Token refreshed successfully, retrying profile check...');
+            return checkUserProfile(newToken);
+          }
         }
-        return { hasProfile: false };
+        console.log('Token refresh failed during profile check');
+        return { hasProfile: false, tokenError: true };
       }
 
       if (!response.ok) {
@@ -445,29 +452,32 @@ export const AuthProvider: React.FC<{children: React.ReactNode}> = ({ children }
     setIsLoading(true);
     try {
       const response = await loginUser(credentials);
-        if (response.success && (response.access_token || response.token)) {
-        const tokenToVerify = response.access_token || response.token;
+        if (response.success && (response.access_token || response.token)) {        
+          const tokenToVerify = response.access_token || response.token;
         if (!tokenToVerify) {
           return { success: false, message: 'No token received from server.' };
         }
 
-
         const refreshTokenValue = response.refresh_token;
+          // Store tokens only once and wait for it to complete
         await storeTokens(tokenToVerify, refreshTokenValue || '');
-
-
-        const tokenManager = TokenManager.getInstance();
-        const validationResult = await tokenManager.validateAndRefreshToken();
-
-        if (!validationResult.isValid || !validationResult.token) {
+        console.log('Tokens stored successfully');
+        
+        // Set token state in memory
+        setAuthTokenState(tokenToVerify);
+        setRefreshTokenState(refreshTokenValue || null);
+        
+        // For fresh logins, we can skip the server verification and trust the token we just received
+        // Pass true to skipServerVerification since this is a fresh login
+        const isValid = await verifyToken(tokenToVerify, true);
+        if (!isValid) {
+          console.error('Initial token validation failed');
           await clearAuthTokens();
           return { success: false, message: 'Token validation failed. Please try again.' };
         }
-
-
-        await storeTokens(tokenToVerify, refreshTokenValue || '');
-        setAuthTokenState(tokenToVerify);
-        setRefreshTokenState(refreshTokenValue || null);
+        
+        console.log('Token is valid, setting authenticated state');
+        // Now that we have a valid token, set authenticated state
         setIsAuthenticated(true);
 
         const profileData = response.data;

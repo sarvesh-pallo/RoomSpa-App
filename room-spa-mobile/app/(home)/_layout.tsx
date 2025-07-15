@@ -1,132 +1,105 @@
 import React from 'react';
-import { Tabs } from 'expo-router';
+import { Stack } from 'expo-router';
+import { useAuth } from '../../context/authContext';
 
 export default function HomeLayout() {
+  const { userRole } = useAuth();
+
   return (
-    <Tabs
+    <Stack
       screenOptions={{
         headerShown: false,
-        tabBarStyle: { display: 'none' }
       }}
     >
-      <Tabs.Screen
-        name="home"
+      <Stack.Screen 
+        name="home" 
         options={{
-          href: '/(home)/home',
+          title: 'Home',
         }}
-      />      
-      <Tabs.Screen
+      />
+      <Stack.Screen
         name="(therapist)"
         options={{
-          href: null,
+          title: 'Therapist Area',
         }}
       />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          href: '/(home)/profile',
-        }}
-      />
-      <Tabs.Screen
-        name="available_therapist"
-        options={{
-          href: '/(home)/available_therapist',
-        }}
-      />
-      <Tabs.Screen
-        name="services"
-        options={{
-          href: '/(home)/services',
-        }}
-      />
-      <Tabs.Screen
-        name="offer"
-        options={{
-          href: '/(home)/offer',
-        }}
-      />
-      <Tabs.Screen
-        name="notification"
-        options={{
-          href: '/(home)/notification',
-        }}
-      />
-      <Tabs.Screen
-        name="wallet"
-        options={{
-          href: '/(home)/wallet',
-        }}
-      />
-      <Tabs.Screen
-        name="history"
-        options={{
-          href: '/(home)/history',
-        }}
-      />
-      <Tabs.Screen
-        name="referral"
-        options={{
-          href: '/(home)/referral',
-        }}
-      />
-      <Tabs.Screen
-        name="about_us"
-        options={{
-          href: '/(home)/about_us',
-        }}
-      />
-      <Tabs.Screen
+      <Stack.Screen
         name="finding_therapist"
         options={{
-          href: '/(home)/finding_therapist',
+          title: 'Finding Therapist',
+          animation: 'slide_from_right',
         }}
       />
-      <Tabs.Screen
-        name="book_appointment"
+      <Stack.Screen
+        name="available_therapist"
         options={{
-          href: '/(home)/book_appointment',
+          title: 'Available Therapists',
+          animation: 'slide_from_right',
         }}
       />
-      <Tabs.Screen
-        name="booking_success"
-        options={{
-          href: '/(home)/booking_success',
-        }}
-      />
-      <Tabs.Screen
-        name="cancel_therapist"
-        options={{
-          href: '/(home)/cancel_therapist',
-        }}
-      />
-      <Tabs.Screen
-        name="waiting_therapist"
-        options={{
-          href: '/(home)/waiting_therapist',
-        }}
-      />
-      <Tabs.Screen
-        name="therapist_details"
-        options={{
-          href: '/(home)/therapist_details',
-        }}
-      />      <Tabs.Screen
+      <Stack.Screen
         name="therapist_tracking"
         options={{
-          href: '/(home)/therapist_tracking',
-        }}
-      />      <Tabs.Screen
-        name="complain"
-        options={{
-          href: '/(home)/complain',
+          title: 'Track Therapist',
+          animation: 'slide_from_right',
         }}
       />
-      <Tabs.Screen
-        name="address"
+      <Stack.Screen
+        name="waiting_therapist"
         options={{
-          href: '/(home)/address',
+          title: 'Waiting for Therapist',
+          animation: 'slide_from_right',
         }}
       />
-    </Tabs>
+      <Stack.Screen
+        name="booking_confirmation"
+        options={{
+          title: 'Confirm Booking',
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="booking_success"
+        options={{
+          title: 'Booking Success',
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="cancel_therapist"
+        options={{
+          title: 'Cancel Booking',
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="profile"
+        options={{
+          title: 'Profile',
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="services"
+        options={{
+          title: 'Services',
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="therapist_details"
+        options={{
+          title: 'Therapist Details',
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="notification"
+        options={{
+          title: 'Notifications',
+          animation: 'slide_from_right',
+        }}
+      />
+    </Stack>
   );
 }

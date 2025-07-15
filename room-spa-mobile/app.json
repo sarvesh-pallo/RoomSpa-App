@@ -4,7 +4,7 @@
     "slug": "room-spa-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/icon-square.png",
     "scheme": "myapp",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -42,7 +42,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "foregroundImage": "./assets/images/adaptive-icon-square.png",
         "backgroundColor": "#9E39BF"
       },
       "permissions": [
@@ -59,11 +59,7 @@
         "googleMaps": {
           "apiKey": "AIzaSyAkbkYQo01Vb1XmwuXYz-8JdWTPtfhIvqE"
         }
-      },
-      "compileSdkVersion": 34,
-      "targetSdkVersion": 33,
-      "minSdkVersion": 21,
-      "networkSecurityConfig": "./network_security_config.xml"
+      }
     },
     "web": {
       "bundler": "metro",

@@ -3,10 +3,15 @@ import { View, Text, TouchableOpacity, Image, TextInput, ScrollView, ActivityInd
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/authContext';
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 import { apiRequestWithRefresh } from '../../services/apiClient';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
+import { getUserData } from '../../services/storageService';
+import { uploadProfilePicture } from '../../services/imageUploadService';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('UpdateProfile API_BASE_URL:', API_BASE_URL);
 
 const openSettings = () => {
   Linking.openSettings();
@@ -173,8 +178,7 @@ const UpdateProfile = () => {  const router = useRouter();
         const formattedAddress = (Array.isArray(rawAddressData) ? rawAddressData : [rawAddressData])
           .filter((addr: any): addr is NonNullable<typeof addr> => {
             return addr && typeof addr === 'object';
-          })
-          .map(addr => ({
+          })          .map(addr => ({
             id: addr.id || undefined,
             name: addr.name || "Home",
             address: addr.address || "",
@@ -183,9 +187,7 @@ const UpdateProfile = () => {  const router = useRouter();
           }));
 
 
-          const existingUserData = await import('../../services/storageService').then(
-          module => module.getUserData()
-        );
+          const existingUserData = await getUserData();
 
         setUserData({
           name: userData.name || '',
@@ -313,12 +315,10 @@ const UpdateProfile = () => {  const router = useRouter();
       longitude: string;
     }>;
   }
-
   const processSelectedImage = async (imageUri: string) => {
     try {
       setLoading(true);
       
-      const { uploadProfilePicture } = await import('../../services/imageUploadService');
       const uploadResult = await uploadProfilePicture(imageUri);
       
       if (uploadResult.success && uploadResult.data) {

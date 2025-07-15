@@ -1,6 +1,10 @@
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 import { apiRequestWithRefresh } from './apiClient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+// Use the environment variable if available, otherwise use a fallback URL
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('AuthService API_BASE_URL:', API_BASE_URL);
 
 interface RegisterParams {
   name: string;

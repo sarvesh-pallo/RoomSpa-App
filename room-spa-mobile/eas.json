@@ -27,12 +27,15 @@
     },
     "production": {
       "autoIncrement": true,
+      "environment": "production",
       "android": {
         "buildType": "apk",
         "gradleCommand": ":app:assembleRelease"
       },
       "env": {
-        "LIGHTNINGCSS_SKIP_NATIVE_REBUILD": "1"
+        "LIGHTNINGCSS_SKIP_NATIVE_REBUILD": "1",
+        "EXPO_PUBLIC_API_BASE_URL": "https://spa.manishdashsharma.site",
+        "EXPO_PUBLIC_PROJECT_ID": "c509ca7f-7b5a-41c5-b57d-66d94535e683"
       }
     }
   },

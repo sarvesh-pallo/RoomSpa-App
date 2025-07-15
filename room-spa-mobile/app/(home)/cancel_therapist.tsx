@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, TextInput, Modal, Image } from 'react-native';
+import { View, Text, TouchableOpacity, TextInput, Modal, Image, Alert, ActivityIndicator } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { cancelBooking } from '../../services/bookingService';
 
 export default function CancelTherapist() {
     const router = useRouter();
+    const params = useLocalSearchParams();
+    const { bookingId } = params;
 
     const [selectedReason, setSelectedReason] = useState<string | null>('waiting');
     const [otherReason, setOtherReason] = useState('');
     const [showModal, setShowModal] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
     
     const cancelReasons = [
         { id: 'waiting', label: 'Waiting for long time' },
@@ -22,13 +26,35 @@ export default function CancelTherapist() {
 
     const handleBack = () => {
         router.back();
-    };
-
-    const handleReasonSelect = (reasonId: string) => {
+    };    const handleReasonSelect = (reasonId: string) => {
         setSelectedReason(reasonId);
-    };    const handleSubmit = () => {
+    };
+    
+    const handleSubmit = async () => {
+        if (!bookingId) {
+            Alert.alert('Error', 'Booking ID is missing. Please try again.');
+            return;
+        }
 
-        setShowModal(true);
+        setIsLoading(true);
+          try {
+            const reasonText = otherReason || 
+                cancelReasons.find(reason => reason.id === selectedReason)?.label || 
+                'No reason provided';
+            
+            const response = await cancelBooking(Number(bookingId), reasonText);
+            
+            if (response.success) {
+                setShowModal(true);
+            } else {
+                Alert.alert('Error', response.error || 'Failed to cancel booking. Please try again.');
+            }
+        } catch (error) {
+            console.error('Error cancelling booking:', error);
+            Alert.alert('Error', 'An error occurred while cancelling the booking. Please try again.');
+        } finally {
+            setIsLoading(false);
+        }
     };
     
     const handleBackToHome = () => {
@@ -76,13 +102,17 @@ export default function CancelTherapist() {
                         style={{ textAlignVertical: 'top', minHeight: 100 }}
                         placeholderTextColor="#9CA3AF"
                     />
-                </View>
-                  <TouchableOpacity
-                    className="bg-primary py-4 rounded-lg items-center mt-4"
+                </View>                <TouchableOpacity
+                    className={`bg-primary py-4 rounded-lg items-center mt-4 ${isLoading ? 'opacity-70' : ''}`}
                     onPress={handleSubmit}
+                    disabled={isLoading}
                 >
-                    <Text className="text-white font-semibold">Submit</Text>
-                </TouchableOpacity>            
+                    {isLoading ? (
+                        <ActivityIndicator size="small" color="#fff" />
+                    ) : (
+                        <Text className="text-white font-semibold">Submit</Text>
+                    )}
+                </TouchableOpacity>
                 </View>
             
 

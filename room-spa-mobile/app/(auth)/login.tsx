@@ -3,6 +3,7 @@ import { View, Text, TextInput, TouchableOpacity, Image, ActivityIndicator, Aler
 import { useRouter, Link } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/authContext';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 
 const Login = () => {
   const router = useRouter();
@@ -10,8 +11,10 @@ const Login = () => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const handleLogin = async () => {
+  const [loading, setLoading] = useState(false);  const handleLogin = async () => {
+
+    console.log('Login using API URL:', EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site');
+
     if (!identifier.trim() || !password.trim()) {
       Alert.alert('Error', 'Please enter both email/phone and password');
       return;
@@ -25,10 +28,13 @@ const Login = () => {
 
     setLoading(true);
     try {
+      console.log(`Attempting login with role: ${userRole}`);
+      
       const response = await login({
         identifier: identifier.trim(),
         password: password.trim()
       });
+        console.log(`Login response success: ${response.success}`);
       
       if (response.success) {
         console.log("Login successful, checking if onboarding needed:", response.needsOnboarding);
@@ -43,20 +49,53 @@ const Login = () => {
         } else {
           console.log(`Redirecting to ${userRole} home screen`);
           
-          // Use the correct path format for therapist home
+
           const route = userRole.toLowerCase() === 'customer' 
             ? '/(home)/home'
             : '/(home)/(therapist)/therapist_home';
             
           console.log('Navigating to route:', route);
           router.replace(route);
+        }      } else {
+        console.error('Login failed:', response.message);
+        
+        if (response.message) {
+          if (response.message.includes("Invalid credentials")) {
+            Alert.alert(
+              "Login Failed", 
+              "The username or password you entered is incorrect. Please try again.",
+              [{ text: "OK" }]
+            );
+          } else if (response.message.includes("expired")) {
+            Alert.alert(
+              "Session Error", 
+              "Your session has expired. Please log in again.",
+              [{ text: "OK" }]
+            );
+          } else if (response.message.includes("Unable to connect") || response.message.includes("Network request failed")) {
+            Alert.alert(
+              "Connection Error", 
+              "Unable to connect to the server. Please check your internet connection and try again. Server URL: https://spa.manishdashsharma.site",
+              [{ text: "OK" }]
+            );
+          } else {
+            Alert.alert("Error", response.message);
+          }
+        } else {
+          Alert.alert("Error", "Unable to log in. Please try again later.");
         }
-      } else {
-        Alert.alert('Error', response.message || 'Login failed');
-      }
-    } catch (error) {
+      }    } catch (error) {
       console.error('Login error:', error);
-      Alert.alert('Error', 'An unexpected error occurred');
+      // More detailed error message to help diagnose the issue
+      const errorMessage = error instanceof Error 
+        ? `${error.message}\nServer URL: https://spa.manishdashsharma.site` 
+        : 'Unknown error connecting to server.\nServer URL: https://spa.manishdashsharma.site';
+        
+      Alert.alert(
+        'Connection Error', 
+        errorMessage,
+        [{ text: "OK" }]
+      );
     } finally {
       setLoading(false);
     }
@@ -71,26 +110,26 @@ const Login = () => {
       <Text className="text-2xl font-bold mt-10">Sign In</Text>
 
       <View className="mt-14 flex flex-col space-y-3 gap-8">
-        <View>
+        <View>          
           <TextInput
             placeholder="Email or phone number"
             value={identifier}
             onChangeText={(text) => setIdentifier(text)}
-            className="border border-gray-200 rounded-lg p-4 bg-gray-50 font-sans"
+            className="border border-gray-200 rounded-lg p-4 bg-gray-50 font-sans text-black"
             placeholderTextColor="#9CA3AF"
             keyboardType="email-address"
             autoCapitalize="none"
           />
         </View>
 
-        <View>
+        <View>          
           <View className="relative">
             <TextInput
               placeholder="Password"
               value={password}
               onChangeText={(text) => setPassword(text)}
               secureTextEntry={!showPassword}
-              className="border border-gray-200 rounded-lg p-4 bg-gray-50 font-sans pr-12"
+              className="border border-gray-200 rounded-lg p-4 bg-gray-50 font-sans pr-12 text-black"
               placeholderTextColor="#9CA3AF"
             />
             <TouchableOpacity 

@@ -3,9 +3,12 @@ import { View, Text, TouchableOpacity, Image, ScrollView, ActivityIndicator, Ale
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/authContext';
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 import BottomTabBar from '../../components/BottomTabBar';
 import { apiRequestWithRefresh } from '../../services/apiClient';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('Profile API_BASE_URL:', API_BASE_URL);
 
 interface ProfileAddress {
   id: number;

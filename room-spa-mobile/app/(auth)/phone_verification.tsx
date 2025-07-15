@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, TouchableOpacity, TextInput, Keyboard, BackHandler, Alert, ActivityIndicator } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useUserRole } from './_layout';
+import { useUserRole } from '../../context/userRoleContext';
 import * as Haptics from 'expo-haptics';
 import { useAuth } from '../../context/authContext';
 import { verifyResetCode, resendVerificationCode, requestPasswordReset } from '../../services/authService';
@@ -147,7 +147,8 @@ const PhoneVerification = () => {
           response = await requestPasswordReset({
             identifier: identifier
           });
-        } else {          let formattedIdentifier = identifier;
+        } else {          
+          let formattedIdentifier = identifier;
           
           if (method === 'phone' && identifier.startsWith('+')) {
             formattedIdentifier = identifier.substring(1);

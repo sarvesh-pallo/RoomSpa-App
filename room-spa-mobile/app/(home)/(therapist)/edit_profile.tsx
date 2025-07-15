@@ -6,8 +6,11 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import { uploadTherapistPictures } from '../../../services/imageUploadService';
 import { updateTherapistLocation, getBankDetails, updateBankDetails, updateTherapistServices, getTherapistServices, getTherapistPictures } from '../../../services/therapistService';
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 import { apiRequestWithRefresh } from '../../../services/apiClient';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('TherapistEditProfile API_BASE_URL:', API_BASE_URL);
 
 interface PictureState {
     profile_picture?: string;
@@ -64,10 +67,10 @@ const EditTherapistProfile = () => {
         { id: 'thai', name: 'Thai', selected: false, price: 0 },
         { id: 'oil', name: 'Oil', selected: false, price: 0 },
         { id: 'aroma', name: 'Aroma', selected: false, price: 0 },
-        { id: '4hands', name: '4 hands oil', selected: false, price: 0 },
+        { id: '4_hands_oil', name: '4 hands oil', selected: false, price: 0 },
         { id: 'pedicure', name: 'Pedicure/manicure', selected: false, price: 0 },
         { id: 'nails', name: 'Nails', selected: false, price: 0 },
-        { id: 'hairfan', name: 'Hair fan', selected: false, price: 0 }
+        { id: 'hair', name: 'Hair fan', selected: false, price: 0 }
     ]);
 
     const [showImagePickerOptions, setShowImagePickerOptions] = useState(false);

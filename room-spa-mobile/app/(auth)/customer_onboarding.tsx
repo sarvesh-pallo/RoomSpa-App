@@ -4,12 +4,13 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../context/authContext';
 import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system';
 import * as Location from 'expo-location';
-import FlagImage from '../../components/FlagImage';
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 import { getAuthToken } from '../../services/storageService';
 import { apiRequestWithRefresh } from '../../services/apiClient';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('CustomerOnboarding API_BASE_URL:', API_BASE_URL);
 
 interface LocationData {
     latitude: number;
@@ -219,7 +220,8 @@ const CustomerOnboarding = () => {
     }; const updateUserProfile = async () => {
         try {
             const countryCode = parseInt(selectedCountry.callingCode.replace('+', ''));
-            const phoneNumber = parseInt(formData.phoneNumber);            const updatedData = {
+            const phoneNumber = parseInt(formData.phoneNumber);
+            const updatedData = {
                 name: formData.fullName,
                 email: formData.email, phone: formData.phoneNumber.startsWith('+')
                     ? formData.phoneNumber
@@ -328,11 +330,10 @@ const CustomerOnboarding = () => {
         } finally {
             setLoading(false);
         }
-    };
-
-    const processSelectedImage = async (imageUri: string) => {
+    };    const processSelectedImage = async (imageUri: string) => {
         try {
             setLoading(true);
+
             setProfileImage(imageUri);
             
             const { uploadProfilePicture } = await import('../../services/imageUploadService');
@@ -344,41 +345,30 @@ const CustomerOnboarding = () => {
                 const profilePictureUrl = uploadResult.data.profile_picture || uploadResult.data.url;
                 
                 if (profilePictureUrl) {
-                    setUserData({
-                        ...userData,
-                        profileImage: profilePictureUrl
-                    });
-                    
-                    setProfileImage(imageUri);
-                    console.log('Profile picture updated in user data:', profilePictureUrl);
+
+                    setProfileImage(profilePictureUrl);
+                    console.log('Profile picture URL stored:', profilePictureUrl);
                 } else {
                     console.error('No profile picture URL in response', uploadResult.data);
                     Alert.alert('Warning', 'Profile picture uploaded but URL not received.');
-                    
-                    setUserData({
-                        ...userData,
-                        profileImage: imageUri
-                    });
                 }
             } else {
                 console.error('Failed to upload profile picture:', uploadResult.error);
                 let errorMessage = uploadResult.error || 'Could not upload the profile picture.';
                 
-
                 if (errorMessage.toLowerCase().includes('file size')) {
                     errorMessage = 'The selected image is too large. Please choose a smaller image or take a new photo.';
                 }
                 
                 Alert.alert('Upload Failed', errorMessage);
+
+                setProfileImage(imageUri);
             }
         } catch (error) {
             console.error('Error processing image:', error);
             Alert.alert('Error', 'There was an error processing the image. Please try again.');
-            
-            setUserData({
-                ...userData,
-                profileImage: imageUri
-            });
+
+            setProfileImage(imageUri);
         } finally {
             setLoading(false);
         }
@@ -436,12 +426,12 @@ const CustomerOnboarding = () => {
                     return;
                 }
                 await new Promise(resolve => setTimeout(resolve, 500));
-                const profileUpdated = await updateUserProfile();
-
+                const profileUpdated = await updateUserProfile();                
                 if (!profileUpdated) {
                     setLoading(false);
                     return;
                 }
+                
                 await setOnboardingDone(true);
                 await new Promise(resolve => setTimeout(resolve, 100));
                 router.replace({

@@ -1,7 +1,10 @@
-import { API_BASE_URL } from '@env';
+import { EXPO_PUBLIC_API_BASE_URL } from '@env';
 import { getAuthToken } from './storageService';
 import * as FileSystem from 'expo-file-system';
 import { Platform } from 'react-native';
+
+const API_BASE_URL = EXPO_PUBLIC_API_BASE_URL || 'https://spa.manishdashsharma.site';
+console.log('ImageUploadService API_BASE_URL:', API_BASE_URL);
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
