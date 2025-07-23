@@ -1,30 +1,34 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, Image, StyleSheet, Dimensions } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, TouchableOpacity, Image, StyleSheet, Dimensions, Alert } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { Therapist } from '../../services/therapistSearchService';
+import { LocationWebSocketService, LocationMessage, LocationData } from '../../services/locationWebSocketService';
 
 const { width, height } = Dimensions.get('window');
 
 export default function TherapistTracking() {  
   const router = useRouter();
   const params = useLocalSearchParams();
-  const { therapistName = "Shofie Sen", bookingId } = params;
+  const { therapistName = "Shofie Sen", bookingId, therapistId } = params;
   const [remainingTime, setRemainingTime] = useState('3:35');
   const [therapist, setTherapist] = useState<Therapist | null>(null);
+  const [connectionStatus, setConnectionStatus] = useState<'disconnected' | 'connecting' | 'connected'>('disconnected');
 
   // Initialize with default Bangkok coordinates
-  const [therapistLocation, setTherapistLocation] = useState({
+  const [therapistLocation, setTherapistLocation] = useState<LocationData>({
     latitude: 13.756331,
     longitude: 100.501762,
   });
 
-  const [userLocation, setUserLocation] = useState({
+  const [userLocation, setUserLocation] = useState<LocationData>({
     latitude: 13.751331,
     longitude: 100.492762,
   });
+
+  const wsServiceRef = useRef<LocationWebSocketService | null>(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -48,17 +52,72 @@ export default function TherapistTracking() {
     return () => clearInterval(timer);
   }, [remainingTime]);
 
-  // Effect to get the therapist's current location
+  // Initialize WebSocket connection for real-time location tracking
   useEffect(() => {
-    // TODO: Implement real-time location updates from the therapist
-    // For now using static location
-    if (therapist?.address) {
+    initializeLocationTracking();
+    
+    return () => {
+      cleanup();
+    };
+  }, [therapistId]);
+
+  const initializeLocationTracking = async () => {
+    if (!therapistId) {
+      console.warn('No therapist ID provided for location tracking');
+      return;
+    }
+
+    try {
+      // Get customer ID from storage or context
+      const customerId = '1'; // TODO: Get from user context/storage
+      
+      wsServiceRef.current = new LocationWebSocketService({
+        customerId,
+        therapistId: therapistId as string,
+        onLocationUpdate: (locationMessage: LocationMessage) => {
+          console.log('Received location update:', locationMessage);
+          setTherapistLocation({
+            latitude: locationMessage.latitude,
+            longitude: locationMessage.longitude,
+          });
+        },
+        onConnect: () => {
+          console.log('Location tracking connected');
+          setConnectionStatus('connected');
+        },
+        onDisconnect: (code) => {
+          console.log('Location tracking disconnected:', code);
+          setConnectionStatus('disconnected');
+        },
+        onError: (error) => {
+          console.error('Location tracking error:', error);
+          setConnectionStatus('disconnected');
+          Alert.alert('Connection Error', 'Failed to connect to location tracking service');
+        }
+      });
+
+      setConnectionStatus('connecting');
+      await wsServiceRef.current.connect();
+    } catch (error) {
+      console.error('Error initializing location tracking:', error);
+      setConnectionStatus('disconnected');
+    }
+  };
+
+  const cleanup = () => {
+    wsServiceRef.current?.disconnect();
+    wsServiceRef.current = null;
+  };
+
+  // Fallback to static location if WebSocket fails
+  useEffect(() => {
+    if (therapist?.address && connectionStatus === 'disconnected') {
       setTherapistLocation({
         latitude: therapist.address.latitude,
         longitude: therapist.address.longitude
       });
     }
-  }, [therapist]);
+  }, [therapist, connectionStatus]);
 
   const handleCancel = () => {
     router.replace({
@@ -124,19 +183,38 @@ export default function TherapistTracking() {
         <Ionicons name="chevron-back" size={24} color="#333" />
       </TouchableOpacity>
 
-      <TouchableOpacity
-        className="absolute top-12 right-4 bg-white p-2 rounded-full shadow-md"
-      >
-        <Ionicons name="notifications" size={24} color="#333" />
-      </TouchableOpacity>
+      {/* Connection Status Indicator */}
+      <View className="absolute top-12 right-4 bg-white px-3 py-2 rounded-full shadow-md flex-row items-center">
+        <View 
+          style={[
+            { width: 8, height: 8, borderRadius: 4 },
+            { backgroundColor: connectionStatus === 'connected' ? '#4CAF50' : connectionStatus === 'connecting' ? '#FF9800' : '#F44336' }
+          ]} 
+        />
+        <Text className="text-xs ml-2">
+          {connectionStatus === 'connected' ? 'Live' : connectionStatus === 'connecting' ? 'Connecting...' : 'Offline'}
+        </Text>
+      </View>
 
       <View className="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-lg">
         <View className="w-16 h-1 bg-gray-300 rounded-full self-center my-3" />
 
         <View className="px-4 pb-6">
-          <Text className="text-center text-lg font-medium mb-4">
+          <Text className="text-center text-lg font-medium mb-2">
             Your Therapist is coming in {remainingTime}
           </Text>
+          
+          {/* Location Status */}
+          <View className="mb-4 p-2 bg-blue-50 rounded-lg">
+            <Text className="text-center text-sm text-blue-800">
+              {connectionStatus === 'connected' 
+                ? '🟢 Live location tracking active'
+                : connectionStatus === 'connecting'
+                ? '🟡 Connecting to live tracking...'
+                : '🔴 Using last known location'
+              }
+            </Text>
+          </View>
 
           <View className="flex-row items-center pb-4 border-b border-gray-200">
             <Image
