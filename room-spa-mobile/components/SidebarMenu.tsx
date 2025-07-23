@@ -22,6 +22,7 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({ isVisible, onClose }) => {
         { id: 'edit-profile', label: 'Edit Profile', icon: 'person-outline' },
         { id: 'address', label: 'Address', icon: 'location-outline' },
         { id: 'history', label: 'History', icon: 'time-outline' },
+        { id: 'chat', label: 'Chat Support', icon: 'chatbubble-outline' },
         { id: 'complain', label: 'Complain', icon: 'alert-circle-outline' },
         { id: 'referral', label: 'Referral', icon: 'share-social-outline' },
         { id: 'about-us', label: 'About Us', icon: 'information-circle-outline' },
@@ -93,7 +94,15 @@ const SidebarMenu: React.FC<SidebarMenuProps> = ({ isVisible, onClose }) => {
                 params: { from: 'sidebar' }
             });
         }
-          if (id === 'complain') {
+        
+        if (id === 'chat') {
+            router.push({
+                pathname: '/(home)/chat',
+                params: { from: 'sidebar' }
+            });
+        }
+        
+        if (id === 'complain') {
             router.push({
                 pathname: '/(home)/complain',
                 params: { from: 'sidebar' }

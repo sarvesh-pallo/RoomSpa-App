@@ -271,22 +271,17 @@ const TherapistHome = () => {
                                                     text: 'Reject',
                                                     style: 'destructive',
                                                     onPress: async () => {
-                                                        setLoadingRequests(true);                                                        try {                                                            console.log('Customer ID:', request.customer_id);
+                                                        setLoadingRequests(true); try {
+                                                            console.log('Rejecting request with ID:', request.id);
                                                             const response = await respondToBookingRequest({
-                                                                customer_id: parseInt(request.customer_id, 10),
-                                                                action: 'reject',
-                                                                timeslot_from: request.timeslot_from,
-                                                                timeslot_to: request.timeslot_to,
-                                                                services: JSON.parse(request.services.replace(/'/g, '"')),
-                                                                latitude: parseFloat(request.latitude),
-                                                                longitude: parseFloat(request.longitude),
-                                                                distance: parseFloat(request.distance)
+                                                                id: request.id,
+                                                                action: 'reject'
                                                             });
                                                             if (response.success) {
                                                                 Alert.alert('Success', 'Booking request rejected');
-                                                                await fetchPendingRequests();
+                                                                fetchPendingRequests(); // Refresh the list
                                                             } else {
-                                                                Alert.alert('Error', 'Failed to reject the booking request');
+                                                                Alert.alert('Error', response.error || 'Failed to reject the booking request');
                                                             }
                                                         } catch (error) {
                                                             console.error('Error rejecting request:', error);
@@ -311,22 +306,24 @@ const TherapistHome = () => {
                                                 {
                                                     text: 'Accept',
                                                     onPress: async () => {
-                                                        setLoadingRequests(true);                                                        try {                                                            console.log('Customer ID:', request.customer_id);
+                                                        setLoadingRequests(true);
+                                                        try {
+                                                            console.log('Accepting request with ID:', request.id);
                                                             const response = await respondToBookingRequest({
-                                                                customer_id: parseInt(request.customer_id, 10),
-                                                                action: 'accept',
-                                                                timeslot_from: request.timeslot_from,
-                                                                timeslot_to: request.timeslot_to,
-                                                                services: JSON.parse(request.services.replace(/'/g, '"')),
-                                                                latitude: parseFloat(request.latitude),
-                                                                longitude: parseFloat(request.longitude),
-                                                                distance: parseFloat(request.distance)
+                                                                id: request.id,
+                                                                action: 'accept'
                                                             });
+
                                                             if (response.success) {
                                                                 Alert.alert('Success', 'Booking request accepted');
-                                                                await fetchPendingRequests();
+                                                                router.replace({
+                                                                    pathname: '/(home)/booking_success',
+                                                                    params: {
+                                                                        bookingId: response?.booking_id || '',
+                                                                    },
+                                                                });
                                                             } else {
-                                                                Alert.alert('Error', 'Failed to accept the booking request');
+                                                                Alert.alert('Error', response.error || 'Failed to accept the booking request');
                                                             }
                                                         } catch (error) {
                                                             console.error('Error accepting request:', error);
@@ -335,6 +332,7 @@ const TherapistHome = () => {
                                                             setLoadingRequests(false);
                                                         }
                                                     }
+
                                                 }
                                             ]
                                         )}

@@ -5,6 +5,9 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import MapView, { Marker, Polyline, PROVIDER_GOOGLE } from 'react-native-maps';
 import { Therapist } from '../../services/therapistSearchService';
+import { fetchBooking } from '../../services/bookingService';
+import { getUserProfile } from '../../services/authService';
+import { getAuthToken } from '../../services/storageService';
 
 const { width, height } = Dimensions.get('window');
 
@@ -14,6 +17,8 @@ export default function TherapistTracking() {
   const { therapistName = "Shofie Sen", bookingId } = params;
   const [remainingTime, setRemainingTime] = useState('3:35');
   const [therapist, setTherapist] = useState<Therapist | null>(null);
+  const [customerId, setCustomerId] = useState<string>('');
+  const [therapistId, setTherapistId] = useState<string>('');
 
   // Initialize with default Bangkok coordinates
   const [therapistLocation, setTherapistLocation] = useState({
@@ -48,6 +53,49 @@ export default function TherapistTracking() {
     return () => clearInterval(timer);
   }, [remainingTime]);
 
+  // Effect to fetch booking details and customer profile
+  useEffect(() => {
+    fetchBookingAndCustomerDetails();
+  }, [bookingId]);
+
+  const fetchBookingAndCustomerDetails = async () => {
+    try {
+      // Fetch customer ID from profile
+      const token = await getAuthToken();
+      if (token) {
+        const profileResponse = await getUserProfile(token);
+        if (profileResponse.success && profileResponse.data) {
+          const fetchedCustomerId = profileResponse.data.id || profileResponse.data.user_id || profileResponse.data.phone;
+          setCustomerId(fetchedCustomerId);
+        }
+      }
+
+      // Fetch booking details to get therapist ID
+      if (bookingId) {
+        const actualBookingId = Array.isArray(bookingId) ? bookingId[0] : bookingId;
+        const bookingResponse = await fetchBooking(actualBookingId.toString());
+        if (bookingResponse.success && bookingResponse.data) {
+          // Set the actual therapist ID from booking data
+          if (bookingResponse.data.therapist_id) {
+            setTherapistId(bookingResponse.data.therapist_id.toString());
+          } else {
+            console.warn('No therapist_id found in booking data:', bookingResponse.data);
+            setTherapistId('default_therapist_id');
+          }
+        } else {
+          console.warn('Failed to fetch booking data:', bookingResponse.error);
+          setTherapistId('default_therapist_id');
+        }
+      } else {
+        console.warn('No booking ID available for therapist lookup');
+        setTherapistId('default_therapist_id');
+      }
+    } catch (error) {
+      console.error('Error fetching therapist ID:', error);
+      setTherapistId('default_therapist_id');
+    }
+  };
+
   // Effect to get the therapist's current location
   useEffect(() => {
     // TODO: Implement real-time location updates from the therapist
@@ -68,7 +116,15 @@ export default function TherapistTracking() {
   };
 
   const handleChat = () => {
-    // TODO: Implement chat functionality
+    router.push({
+      pathname: '/(home)/chat',
+      params: {
+        booking_id: bookingId,
+        therapist_name: therapistName,
+        customer_id: customerId || 'default_customer_id',
+        conversation_id: undefined
+      }
+    });
   };
 
 

@@ -24,13 +24,6 @@ export default function HomeLayout() {
         }}
       />
       <Stack.Screen
-        name="finding_therapist"
-        options={{
-          title: 'Finding Therapist',
-          animation: 'slide_from_right',
-        }}
-      />
-      <Stack.Screen
         name="available_therapist"
         options={{
           title: 'Available Therapists',

@@ -49,16 +49,13 @@ const AvailableTherapistScreen = () => {
     };
   }, []);
 
-
   useEffect(() => {
     const fetchTherapists = async () => {
       try {
-
         const latitude = parseFloat(params.latitude as string || '13.7563');
         const longitude = parseFloat(params.longitude as string || '100.5018');
         const radius = parseInt(params.radius as string || '10000');
         const servicesData: Service[] = JSON.parse(params.services as string || '[]');
-
 
         const currentParams = {
           latitude: params.latitude as string,
@@ -67,13 +64,9 @@ const AvailableTherapistScreen = () => {
           radius: params.radius as string
         };
 
-        if (
-          JSON.stringify(currentParams) === JSON.stringify(searchParamsRef.current) &&
-          therapists.length > 0
-        ) {
+        if (JSON.stringify(currentParams) === JSON.stringify(searchParamsRef.current) && therapists.length > 0) {
           return;
         }
-
 
         searchParamsRef.current = currentParams;
 
@@ -81,9 +74,7 @@ const AvailableTherapistScreen = () => {
         setIsLoading(true);
         setSearchError(null);
 
-
         const serviceIds = servicesData.map(s => s.id);
-        
 
         const results = await searchTherapists(latitude, longitude, serviceIds, radius);
 
@@ -100,14 +91,15 @@ const AvailableTherapistScreen = () => {
                 .join(' '))
               .join(', ')
           }));
-          
+
           if (!mounted.current) return;
-          
+
           setTherapists(enhancedTherapists);
           setSelectedServices(servicesData);
         } else {
           setTherapists([]);
-        }      } catch (error) {
+        }
+      } catch (error) {
         if (!mounted.current) return;
         setSearchError(error instanceof Error ? error.message : 'Failed to fetch therapists');
         setTherapists([]);
@@ -124,10 +116,10 @@ const AvailableTherapistScreen = () => {
     if (!mounted.current) return;
     
     router.push({
-      pathname: '/(home)/book_appointment',
+      pathname: '/(home)/waiting_therapist',
       params: {
-        id: therapist.id.toString(),
-        name: therapist.name,
+        therapistId: therapist.id.toString(),
+        therapistName: therapist.name,
         services: params.services as string,
         distance: therapist.distance.toString(),
         latitude: params.latitude as string,  
