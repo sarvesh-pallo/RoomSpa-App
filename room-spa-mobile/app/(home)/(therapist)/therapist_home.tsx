@@ -314,12 +314,14 @@ const TherapistHome = () => {
                                                                 action: 'accept'
                                                             });
 
-                                                            if (response.success) {
+                                                            if (response.success && response.data) {
                                                                 Alert.alert('Success', 'Booking request accepted');
                                                                 router.replace({
-                                                                    pathname: '/(home)/booking_success',
+                                                                    pathname: '/(home)/(therapist)/therapist_booking_success',
                                                                     params: {
-                                                                        bookingId: response?.booking_id || '',
+                                                                        bookingId: response.data.booking_id || '',
+                                                                        customerId: request.customer_id?.toString() || '',
+                                                                        customerName: request.customer_name || 'Customer',
                                                                     },
                                                                 });
                                                             } else {

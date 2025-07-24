@@ -115,13 +115,16 @@ const AvailableTherapistScreen = () => {
   const handleBookNow = (therapist: TherapistUI) => {
     if (!mounted.current) return;
     
+    // Format distance to comply with API validation (max 3 digits before decimal)
+    const formattedDistance = Math.min(therapist.distance, 999.999).toFixed(3);
+    
     router.push({
       pathname: '/(home)/waiting_therapist',
       params: {
         therapistId: therapist.id.toString(),
         therapistName: therapist.name,
         services: params.services as string,
-        distance: therapist.distance.toString(),
+        distance: formattedDistance,
         latitude: params.latitude as string,  
         longitude: params.longitude as string,
         address: params.address as string,

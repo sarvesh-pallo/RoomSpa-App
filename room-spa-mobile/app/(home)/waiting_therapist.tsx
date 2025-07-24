@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { getBookingStatus, sendBookingRequest, BookingRequest, checkUnifiedStatus, cancelPendingRequestById } from '../../services/bookingService';
+import Svg, { Circle } from 'react-native-svg';
 
 export default function WaitingTherapist() {
   const router = useRouter();
@@ -21,6 +22,123 @@ export default function WaitingTherapist() {
 
   const flipAnimation = useRef(new Animated.Value(0)).current;
   const scaleAnimation = useRef(new Animated.Value(1)).current;
+  const progressAnimation = useRef(new Animated.Value(0)).current;
+
+  // Circular Progress Timer Component
+  const CircularProgressTimer = ({ secondsLeft, totalSeconds = 120 }: { secondsLeft: number; totalSeconds?: number }) => {
+    const size = 200;
+    const strokeWidth = 8;
+    const radius = (size - strokeWidth) / 2;
+    const circumference = radius * 2 * Math.PI;
+    const progress = (totalSeconds - secondsLeft) / totalSeconds;
+    const strokeDashoffset = circumference - (progress * circumference);
+    
+    // Animate progress
+    useEffect(() => {
+      Animated.timing(progressAnimation, {
+        toValue: progress,
+        duration: 300,
+        useNativeDriver: false,
+      }).start();
+    }, [progress]);
+    
+    // Color based on time remaining
+    const getProgressColor = () => {
+      if (secondsLeft > 60) return '#10B981'; // Green - plenty of time
+      if (secondsLeft > 30) return '#F59E0B'; // Yellow - getting close
+      return '#EF4444'; // Red - running out of time
+    };
+    
+    const formatTime = (seconds: number) => {
+      const mins = Math.floor(seconds / 60);
+      const secs = seconds % 60;
+      return `${mins}:${secs.toString().padStart(2, '0')}`;
+    };
+    
+    return (
+      <View className="items-center justify-center mb-8">
+        <View className="relative items-center justify-center">
+          <Svg width={size} height={size} className="transform -rotate-90">
+            {/* Background circle */}
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              stroke="#E5E7EB"
+              strokeWidth={strokeWidth}
+              fill="transparent"
+            />
+            {/* Progress circle */}
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              stroke={getProgressColor()}
+              strokeWidth={strokeWidth}
+              fill="transparent"
+              strokeDasharray={circumference}
+              strokeDashoffset={strokeDashoffset}
+              strokeLinecap="round"
+            />
+          </Svg>
+          
+          {/* Timer content in center */}
+          <View className="absolute inset-0 items-center justify-center">
+            <View className="items-center">
+              {/* Hourglass icon */}
+              <Animated.View 
+                className="mb-2"
+                style={{
+                  transform: [
+                    {
+                      rotateX: flipAnimation.interpolate({
+                        inputRange: [0, 0.5, 1],
+                        outputRange: ['0deg', '180deg', '360deg']
+                      })
+                    },
+                    { scale: scaleAnimation }
+                  ]
+                }}
+              >
+                <Image 
+                  source={require('../../assets/images/hourglass.png')} 
+                  style={{ width: 40, height: 40 }}
+                  resizeMode="contain"
+                />
+              </Animated.View>
+              
+              {/* Time display */}
+              <Text className="text-2xl font-bold text-gray-800 mb-1">
+                {formatTime(secondsLeft)}
+              </Text>
+              <Text className="text-sm text-gray-500 text-center">
+                Time remaining
+              </Text>
+            </View>
+          </View>
+        </View>
+        
+        {/* Progress indicator text */}
+        <View className="mt-4 px-6">
+          <View className="flex-row items-center justify-between mb-2">
+            <Text className="text-sm text-gray-600">Waiting for response </Text>
+            <Text className="text-sm font-medium" style={{ color: getProgressColor() }}>
+              {Math.round((1 - progress) * 100)}%
+            </Text>
+          </View>
+          <View className="h-2 bg-gray-200 rounded-full overflow-hidden">
+            <Animated.View 
+              className="h-full rounded-full"
+              style={{
+                backgroundColor: getProgressColor(),
+                width: `${(1 - progress) * 100}%`
+              }}
+            />
+          </View>
+        </View>
+      </View>
+    );
+  };
   
   useEffect(() => {
     didUnmount.current = false;
@@ -103,10 +221,16 @@ export default function WaitingTherapist() {
       const response = await sendBookingRequest(bookingRequest);
       if (response.success && response.data) {
         console.log('✅ Booking request sent successfully:', response.data);
+        console.log('🔍 Debug - pending_booking_id:', response.data.pending_booking_id);
+        console.log('🔍 Debug - booking_id:', response.data.booking_id);
+        console.log('🔍 Debug - response.data keys:', Object.keys(response.data));
         
         // Use pending_booking_id if available, otherwise fall back to booking_id
         const bookingIdToUse = response.data.pending_booking_id || response.data.booking_id;
         const isPending = response.data.status === 'sent' || !!response.data.pending_booking_id;
+        
+        console.log('🔍 Debug - bookingIdToUse:', bookingIdToUse);
+        console.log('🔍 Debug - isPending:', isPending);
         
         setIsPendingRequest(isPending);
         setInitialBookingDone(true);
@@ -115,6 +239,7 @@ export default function WaitingTherapist() {
           startStatusPolling(bookingIdToUse, isPending);
         } else {
           console.error('❌ No booking ID or pending booking ID in response');
+          console.error('❌ Debug - Full response.data:', JSON.stringify(response.data, null, 2));
           Alert.alert('Error', 'Invalid booking response - no tracking ID');
           router.back();
         }
@@ -307,26 +432,31 @@ export default function WaitingTherapist() {
         </TouchableOpacity>
       </View>
       <View className="flex-1 justify-center items-center px-5">
-        <Animated.View 
-          className="mb-8 items-center justify-center"
-          style={{
-            transform: [
-              {
-                rotateX: flipAnimation.interpolate({
-                  inputRange: [0, 0.5, 1],
-                  outputRange: ['0deg', '180deg', '360deg']
-                })
-              },
-              { scale: scaleAnimation }
-            ]
-          }}
-        >
-          <Image 
-            source={require('../../assets/images/hourglass.png')} 
-            style={{ width: 70, height: 70 }}
-            resizeMode="contain"
-          />
-        </Animated.View>
+        {/* Show circular progress timer when booking is done */}
+        {initialBookingDone ? (
+          <CircularProgressTimer secondsLeft={secondsLeft} totalSeconds={120} />
+        ) : (
+          <Animated.View 
+            className="mb-8 items-center justify-center"
+            style={{
+              transform: [
+                {
+                  rotateX: flipAnimation.interpolate({
+                    inputRange: [0, 0.5, 1],
+                    outputRange: ['0deg', '180deg', '360deg']
+                  })
+                },
+                { scale: scaleAnimation }
+              ]
+            }}
+          >
+            <Image 
+              source={require('../../assets/images/hourglass.png')} 
+              style={{ width: 70, height: 70 }}
+              resizeMode="contain"
+            />
+          </Animated.View>
+        )}
 
         <Text className="text-xl font-bold text-center mb-5">
           {initialBookingDone ? 
@@ -335,18 +465,12 @@ export default function WaitingTherapist() {
           }
         </Text>
         
-        <Text className="text-sm text-gray-500 text-center">
+        <Text className="text-sm text-gray-500 text-center px-4">
           {initialBookingDone ? 
             `${therapistName || 'The therapist'} will be notified of your booking request. Please wait while they review and accept it.` :
             'Please wait while we send your booking request...'
           }
         </Text>
-
-        {initialBookingDone && (
-          <Text className="text-lg text-red-500 text-center mb-2">
-            Time left for therapist to accept: {secondsLeft} seconds
-          </Text>
-        )}
       </View>
     </View>
   );
